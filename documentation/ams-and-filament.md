@@ -118,7 +118,7 @@ Both are in the slot's ✏️ dialog, and wait for a running print. A paused pri
 | **Reset slot** | Clears the slot's material and color, after a question | Only for a slot that is set: not **Empty** or **Not set** |
 | **Read the chip again** | The AMS reads the spool's chip anew | AMS slots only, and only while no filament is loaded |
 
-A spool with a chip shows again once the AMS reads the chip. A reset also ends the slot's assignment in [BamBuddy's inventory](spool-inventory.md).
+A spool with a chip shows again once the AMS reads the chip. Up to BamBuddy 1.3.1 a reset also ends the slot's assignment in [BamBuddy's inventory](spool-inventory.md). From 1.3.2 an AMS slot keeps it while the spool stays in; an external spool loses it after two minutes.
 
 ## Dry filament
 

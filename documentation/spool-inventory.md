@@ -107,7 +107,7 @@ BamBuddy keeps an assignment only while the slot matches the spool. So in the ta
 |---|---|
 | Setting this ends the assignment of …. | The new color or type no longer matches the spool |
 
-Another color or another type (for example PETG instead of PLA) ends the assignment. A very close color does not. Resetting the slot ends it too.
+Another color or another type (for example PETG instead of PLA) ends the assignment. A very close color does not. Up to BamBuddy 1.3.1, resetting the slot ends it too; from 1.3.2 an AMS slot keeps it while the spool stays in, and an external spool loses it after two minutes.
 
 ## Remove an assignment
 

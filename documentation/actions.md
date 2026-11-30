@@ -202,7 +202,7 @@ Each spool has its `id`, `name`, `brand`, `material`, `color_name`, `remaining_g
 |---|---|
 | `place` | `{"this_slot": true}`, the slot it sits in, or `null` |
 | `also` | Further slots BamBuddy holds it in |
-| `type` | The slot type its material counts as, such as PLA for PLA+ |
+| `type` | The slot type its material counts as, such as PLA for PLA+, or PLA-S for a support filament |
 | `fits` | `null` if it can go here, else the reason below |
 | `printing` | The printer's name, with `fits` `printing` |
 
