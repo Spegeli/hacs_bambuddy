@@ -9,7 +9,7 @@ from unittest.mock import patch
 import pytest
 
 from custom_components.bambuddy import filaments
-from custom_components.bambuddy.filament_types import printer_filament_type
+from custom_components.bambuddy.filament_types import printer_filament_type, support_filament_type
 from custom_components.bambuddy.inventory import Spool, spool_fit, spool_of
 
 from tests.helpers import spool_row
@@ -40,6 +40,10 @@ def _spool(**fields: Any) -> Spool:
         ("Easy PA", "PA"),
         ("PLA Matte", "PLA"),
         ("PLA Aero", "PLA-AERO"),
+        # Bambu's support types keep their suffix (BamBuddy 1.3.2, #3559).
+        ("PLA-S", "PLA-S"),
+        ("PA-S", "PA-S"),
+        ("ABS-S", "ABS-S"),
         ("Nylon", "PA"),
         ("PLASTIC", "PLASTIC"),
         ("Pastel", "Pastel"),
@@ -127,3 +131,25 @@ def test_the_refusals_read_as_a_fit(why: str | None, fit: str | None) -> None:
 def test_a_spool_says_its_filament_diameter(fields: dict[str, Any], diameter: float | None) -> None:
     """BamBuddy keeps no diameter: the profile says it (2.85 mm for the two TPU285 profiles)."""
     assert _spool(**fields).attributes()["filament_diameter"] == diameter
+
+
+@pytest.mark.parametrize(
+    ("tray_type", "filament_id", "name", "slot_type"),
+    [
+        ("PLA", "GFS02", None, "PLA-S"),
+        ("PLA", "GFS00", None, "PLA-S"),
+        ("PLA", "GFS05", None, "PLA-S"),
+        ("PA", "GFS01", None, "PA-S"),
+        ("PA", "GFS03", None, "PA-S"),
+        ("ABS", "GFS06", None, "ABS"),
+        ("PLA", None, "Support For PLA", "PLA-S"),
+        ("PA", "P1234", "My PA support", "PA-S"),
+        ("PETG", None, "PLA Support for PETG", "PETG"),
+        ("PLA", "GFL99", "Generic PLA", "PLA"),
+        (None, None, None, ""),
+    ],
+)
+def test_a_support_filament_gets_bambus_type(tray_type: str | None, filament_id: str | None, name: str | None, slot_type: str) -> None:
+    """Bambu Studio's rule, as BamBuddy 1.3.2 writes a support slot: a Bambu
+    support id decides; else a PLA or PA preset named "Support" gets "-S"."""
+    assert support_filament_type(tray_type, filament_id, name) == slot_type

@@ -664,6 +664,22 @@ describe("the inventory tab", () => {
     return devices;
   };
 
+  it("tells a support slot from plain PLA, as BamBuddy 1.3.2 does", async () => {
+    // A slot set to Support for PLA carries "PLA-S": plain PLA sets it back to PLA.
+    const devices = assign(x1c(), SLOTS[2] as string, GEEETECH, true);
+    for (const entity of devices.flatMap((device) => device.entities)) {
+      if (entity.entityId === SLOTS[2]) entity.attributes = { ...entity.attributes, type: "PLA-S" };
+    }
+    const spools = [...FOUR, listed({ id: 9, name: "Bambu Support For PLA", material: "Support For PLA", type: "PLA-S" })];
+    const card = await openInventory(spools, { assigned: null, devices });
+    rowNamed(card, "Bambu PLA Basic").click();
+    await settle(card);
+    expect(text(find(card, "dialog .dlg-actions .dlg-warn"))).toBe("Die Spule ist PLA, das Fach ist auf PLA-S eingestellt. Zuweisen stellt das Fach auf PLA um.");
+    rowNamed(card, "Bambu Support For PLA").click();
+    await settle(card);
+    expect(find(card, "dialog .dlg-warn")).toBeNull();
+  });
+
   it("warns where the spool's material differs from the slot's", async () => {
     const spools = [...FOUR, listed({ id: 9, name: "Sunlu PLA+", material: "PLA+", type: "PLA" })];
     const card = await openInventory(spools, { assigned: null });

@@ -35,8 +35,7 @@ from .api import (
 from .const import CONF_PRINTER_NAME, CONF_PRINTERS, DOMAIN, K_PROFILES_KEEP, K_PROFILES_NO_ANSWER
 from .coordinator import BamBuddyConfigEntry, BamBuddyPrinterCoordinator, printer_identifier
 from .entity import async_run_command, command_error, connection_error, refuse
-from .filament_types import printer_filament_type
-from .inventory import BamBuddyInventoryCoordinator, InventoryData, Placed, Spool, external_counts, place_json, spool_fit
+from .inventory import BamBuddyInventoryCoordinator, InventoryData, Placed, Spool, external_counts, place_json, spool_fit, spool_type
 from .models import (
     AMS_HT_FIRST_ID,
     DRYING_MAX,
@@ -779,7 +778,7 @@ def _spool_answer(
     attributes = spool.attributes()
     del attributes["label_weight"]
     fits = "by_chip" if spool.bambu_chip and others else "printing" if printing else spool_fit(spool, slot)
-    return {**attributes, "type": printer_filament_type(spool.material).upper(), "place": place, "also": also, "fits": fits, **({"printing": printing[0]} if printing and fits == "printing" else {})}
+    return {**attributes, "type": spool_type(spool), "place": place, "also": also, "fits": fits, **({"printing": printing[0]} if printing and fits == "printing" else {})}
 
 
 async def _get_spools(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:

@@ -38,6 +38,11 @@ _PRINTER_TYPES: tuple[str, ...] = (
     "PP-CF",
     "PP-GF",
     "PE-CF",
+    # Bambu's support types: Bambu Studio writes a support preset into a slot
+    # with the suffix, and BamBuddy 1.3.2 keeps it (#3559).
+    "PLA-S",
+    "ABS-S",
+    "PA-S",
     "PCTG",
     "PETG",
     "BVOH",
@@ -145,3 +150,33 @@ def printer_filament_type(material: str | None) -> str:
             return _TYPE_ALIASES.get(candidate, candidate)
 
     return text
+
+
+# Bambu's own support filaments by id, and the slot type Bambu Studio gives
+# each (BamBuddy 1.3.2's ``support_filament_type``): the id decides, since
+# "Support for PLA/PETG" reads as PETG.
+_SUPPORT_TYPE_BY_ID: dict[str, str] = {
+    "GFS00": "PLA-S",
+    "GFS01": "PA-S",
+    "GFS02": "PLA-S",
+    "GFS03": "PA-S",
+    "GFS05": "PLA-S",
+    "GFS06": "ABS",
+}
+# Without a Bambu id, Bambu Studio adds the suffix to these two only.
+_SUPPORT_SUFFIXED = {"PLA": "PLA-S", "PA": "PA-S"}
+_SUPPORT_WORD = re.compile(r"\bSUPPORT\b", re.IGNORECASE)
+
+
+def support_filament_type(tray_type: str | None, filament_id: str | None, preset_name: str | None) -> str:
+    """The slot type for `tray_type` where the filament is a support material:
+    a Bambu support id decides; else a PLA or PA whose preset name says
+    "Support" gets the suffix; any other type stays as it is."""
+    fid = (filament_id or "").strip().upper()
+    if fid in _SUPPORT_TYPE_BY_ID:
+        return _SUPPORT_TYPE_BY_ID[fid]
+    text = (tray_type or "").strip()
+    suffixed = _SUPPORT_SUFFIXED.get(text.upper())
+    if suffixed and _SUPPORT_WORD.search(preset_name or ""):
+        return suffixed
+    return tray_type or ""

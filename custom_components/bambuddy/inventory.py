@@ -24,7 +24,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from . import filaments
 from .api import BamBuddyClient, BamBuddyError
 from .const import DOMAIN, INVENTORY_INTERVAL, INVENTORY_PUSH_COOLDOWN
-from .filament_types import printer_filament_type
+from .filament_types import printer_filament_type, support_filament_type
 from .models import EXTERNAL_AMS, INPUT_TOOLS, external_count, input_global_id, input_tool, is_int, is_number
 
 if TYPE_CHECKING:
@@ -366,10 +366,24 @@ def inventory_attributes(coordinator: BamBuddyInventoryCoordinator, printer_id: 
     return attributes
 
 
+def _support_name(spool: Spool) -> str:
+    """What says a spool is a support material, as BamBuddy reads it."""
+    return " ".join(part for part in (spool.slicer_filament_name, spool.material, spool.subtype) if part)
+
+
 def spool_types(spool: Spool) -> list[str]:
-    """The slot types that match the spool for BamBuddy: its material's, its slicer profile name's."""
+    """The slot types that match the spool for BamBuddy: its material's, its
+    slicer profile name's, and their support form (BamBuddy 1.3.2, #3559)."""
     names = (spool.material, spool.slicer_filament_name)
-    return sorted({printer_filament_type(name).upper() for name in names if name} - {""})
+    types = {printer_filament_type(name).upper() for name in names if name} - {""}
+    types |= {support_filament_type(kind, spool.slicer_filament, _support_name(spool)).upper() for kind in types}
+    return sorted(types)
+
+
+def spool_type(spool: Spool) -> str:
+    """The type BamBuddy writes into a slot for the spool: its material's,
+    in its support form where it is one."""
+    return support_filament_type(printer_filament_type(spool.material), spool.slicer_filament, _support_name(spool)).upper()
 
 
 def place_json(row: Placed, here: int, known: Mapping[int, int] | None = None) -> dict[str, Any]:

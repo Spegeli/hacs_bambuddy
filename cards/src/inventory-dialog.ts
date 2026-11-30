@@ -556,12 +556,13 @@ export function inventoryButtons(ctx: CardContext, dialog: FilamentDialog): Dial
 }
 
 /** Another material than the slot's: assigning sets the slot to it -- in a
- * running print, mid-print. Compared by the type BamBuddy reduces it to; an
- * empty slot is set from whatever comes. */
+ * running print, mid-print. Compared by the type BamBuddy reduces it to; a
+ * support type ("PLA-S") is a type of its own, as BamBuddy 1.3.2 writes it;
+ * an empty slot is set from whatever comes. */
 function otherMaterialWarning(ctx: CardContext, slot: Slot, spool: ListedSpool): string | undefined {
   const current = slot.type.toUpperCase();
   if (slot.empty || !current || !spool.type) return undefined;
-  const same = current === spool.type || current.startsWith(`${spool.type}-`);
+  const same = current === spool.type || (current.startsWith(`${spool.type}-`) && current !== `${spool.type}-S`);
   if (same) return undefined;
   const values = { material: spool.type, slot: slot.type, printer: printerTitle(ctx) };
   return t(ctx.hass, ctx.running && slot.active ? "inv_warn_material_printing" : "inv_warn_material", values);

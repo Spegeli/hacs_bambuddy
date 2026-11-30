@@ -12,7 +12,7 @@ import pytest
 from homeassistant.core import HomeAssistant
 
 from custom_components.bambuddy.api import BamBuddyConnectionError, BamBuddyPermissionError
-from custom_components.bambuddy.inventory import BamBuddyInventoryCoordinator, Placed, Spool, external_counts, inventory_of, place_json, spool_of, spool_types
+from custom_components.bambuddy.inventory import BamBuddyInventoryCoordinator, Placed, Spool, external_counts, inventory_of, place_json, spool_of, spool_type, spool_types
 from custom_components.bambuddy.models import PrinterData
 from custom_components.bambuddy.key import KeyGuard
 from custom_components.bambuddy.inventory import INVENTORY_ATTRIBUTES
@@ -141,6 +141,17 @@ def test_the_types_a_slot_may_report_and_keep_the_spool() -> None:
     assert spool_types(_spool(material="PETG", slicer_filament_name="Bambu PETG HF @BBL X1C")) == ["PETG"]
     assert spool_types(_spool(material="PLA", slicer_filament_name="Generic PETG")) == ["PETG", "PLA"]
     assert spool_types(_spool(material="")) == []
+    # A support spool keeps its slot's "-S" type too (BamBuddy 1.3.2, #3559).
+    assert spool_types(_spool(material="PLA", slicer_filament="GFS02")) == ["PLA", "PLA-S"]
+    assert spool_types(_spool(material="Support For PLA", slicer_filament=None)) == ["PLA", "PLA-S"]
+
+
+def test_a_spools_type_names_its_support_form() -> None:
+    """The type `get_spools` gives: the material's, as BamBuddy writes it into a slot."""
+    assert spool_type(_spool()) == "PLA"
+    assert spool_type(_spool(material="PLA", slicer_filament="GFS02")) == "PLA-S"
+    assert spool_type(_spool(material="Support For PLA", slicer_filament=None)) == "PLA-S"
+    assert spool_type(_spool(material="PETG HF")) == "PETG"
 
 
 def test_the_spool_keeps_no_note() -> None:
