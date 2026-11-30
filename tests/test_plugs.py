@@ -243,6 +243,9 @@ def test_bambuddys_own_auto_off() -> None:
     assert Plug({"id": 1, "auto_off": True}).bambuddy_auto_off
     assert not Plug({"id": 1, "auto_off": True, "enabled": False}).bambuddy_auto_off
     assert not Plug({"id": 1, "auto_off": True, "plug_type": "homeassistant", "ha_entity_id": "script.x"}).bambuddy_auto_off
+    # An MQTT plug only measures: BamBuddy never switches it (its auto off
+    # defaults to on and its UI hides it).
+    assert not Plug({"id": 1, "auto_off": True, "plug_type": "mqtt", "mqtt_power_topic": "plug/power"}).bambuddy_auto_off
 
 
 # --- The entities of a plug ---------------------------------------------------

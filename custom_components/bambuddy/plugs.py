@@ -101,8 +101,9 @@ class Plug:
     @property
     def bambuddy_auto_off(self) -> bool:
         """BamBuddy itself switches the plug off after a print: its auto off,
-        with its automation enabled (a script never)."""
-        return bool(self.info.get("auto_off")) and self.info.get("enabled") is not False and self.kind != "script"
+        with its automation enabled -- never a script, which only runs, nor an
+        MQTT plug, which BamBuddy only reads (its control route refuses it)."""
+        return bool(self.info.get("auto_off")) and self.info.get("enabled") is not False and self.kind == "switch"
 
     @property
     def reachable(self) -> bool:
