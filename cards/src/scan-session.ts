@@ -95,6 +95,12 @@ export class ScanSession {
 
   constructor(private readonly host: ScanHost) {}
 
+  /** Whether the open list is Spoolman's: then its own labels name a spool too. */
+  private spoolman(): boolean {
+    const dialog = this.host.dialog();
+    return dialog?.kind === "filament" && typeof dialog.spools === "object" && dialog.spools.spoolman;
+  }
+
   /** Back on the page itself (a dashboard only moved it): its dialog is its
    * own. Else it may take on the slot dialog of a card Home Assistant just
    * replaced. */
@@ -164,7 +170,7 @@ export class ScanSession {
     if (this.framesOn !== video) {
       this.stopFrames?.();
       this.framesOn = video;
-      this.stopFrames = scanFrames(video, (id) => this.applyScan(id), () => this.foreignSeen());
+      this.stopFrames = scanFrames(video, (id) => this.applyScan(id), () => this.foreignSeen(), this.spoolman());
     }
   }
 
@@ -219,7 +225,7 @@ export class ScanSession {
         manual: t(hass, "inv_scan_manual"),
         notLabel: t(hass, "inv_scan_not_label"),
       };
-      this.stopAppScan = scanInApp(hass, texts, (end) => this.appScanEnded(end));
+      this.stopAppScan = scanInApp(hass, texts, (end) => this.appScanEnded(end), this.spoolman());
       return;
     }
     if (way === "insecure") {
@@ -306,7 +312,7 @@ export class ScanSession {
 
   private takePhoto(file: File): void {
     this.photoAsked = Date.now();
-    void decodePhoto(file).then((found) => this.photoRead(found));
+    void decodePhoto(file, this.spoolman()).then((found) => this.photoRead(found));
   }
 
   /** A photo read: its spool, or what it lacked. One this card read after

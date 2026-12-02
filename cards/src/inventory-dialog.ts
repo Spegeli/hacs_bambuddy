@@ -107,7 +107,7 @@ interface Where {
 }
 
 /** Where a spool of the list sits, in the card's words. */
-function whereOf(ctx: CardContext, place: Exclude<SpoolPlace, { here: true }>): Where {
+export function whereOf(ctx: Pick<CardContext, "hass" | "refs">, place: Exclude<SpoolPlace, { here: true }>): Where {
   const { hass, refs } = ctx;
   if (place.samePrinter) {
     if (place.amsId === 255 && refs.inputs) {

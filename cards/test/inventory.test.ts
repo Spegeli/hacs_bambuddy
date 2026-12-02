@@ -619,6 +619,35 @@ describe("the inventory tab", () => {
     expect(dialogButton(none, "Zuweisung aufheben")).toBeUndefined();
   });
 
+  it("asks first where Spoolman takes the spool out of more than this slot", async () => {
+    const elsewhere = { printer_id: 1, printer_name: "Workshop", ams_id: 0, tray_id: 0, ams_label: null, same_printer: true };
+    const spool = { ...GEEETECH, source: "spoolman", also_assigned: [elsewhere] };
+    const card = await openInventory(FOUR, { spool });
+    dialogButton(card, "Zuweisung aufheben")?.click();
+    await settle(card);
+    expect(callsOf(card).find((call) => call.service === "unassign_spool")).toBeUndefined();
+    expect(text(find(card, "dialog")).replace(/ /g, " ")).toContain("Auch zugewiesen: AMS A, Fach 1. BamBuddy nimmt die Spule dabei aus jedem Fach.");
+    // Cancel keeps it.
+    dialogButton(card, "Abbrechen")?.click();
+    await settle(card);
+    expect(callsOf(card).find((call) => call.service === "unassign_spool")).toBeUndefined();
+
+    const again = await openInventory(FOUR, { spool });
+    dialogButton(again, "Zuweisung aufheben")?.click();
+    await settle(again);
+    dialogButton(again, "Zuweisung aufheben")?.click();
+    await settle(again);
+    expect(callsOf(again).find((call) => call.service === "unassign_spool")?.data).toEqual({ entity_id: X1C_SLOT_3 });
+  });
+
+  it("asks nothing for the own inventory, which frees only this slot", async () => {
+    const elsewhere = { printer_id: 1, printer_name: "Workshop", ams_id: 0, tray_id: 0, ams_label: null, same_printer: true };
+    const card = await openInventory(FOUR, { spool: { ...GEEETECH, also_assigned: [elsewhere] } });
+    dialogButton(card, "Zuweisung aufheben")?.click();
+    await settle(card);
+    expect(callsOf(card).find((call) => call.service === "unassign_spool")?.data).toEqual({ entity_id: X1C_SLOT_3 });
+  });
+
   it("lets the slot a running print feeds take a spool, as BamBuddy does", async () => {
     const card = await openInventory(FOUR, { slot: 1, assigned: null, devices: withoutChip(assign(x1c(), "sensor.dev-x1c_ams_0_slot_2", null, true)) });
     rowNamed(card, "Bambu PLA Basic").click();
@@ -1250,7 +1279,7 @@ describe("a spool's filament diameter", () => {
     const thick = { id: 241, colorName: "Red", remainingG: 345, remainingPct: 34, filamentMm: 2.85 };
     expect(spoolLine(hass, thick)).toBe(`Red · 2,85${NBSP}mm · 345${NBSP}g (34${NBSP}%) · Nr. 241`);
     expect(spoolLine(hass, { ...thick, filamentMm: 1.75 })).toBe(`Red · 345${NBSP}g (34${NBSP}%) · Nr. 241`);
-    const slotSpool = { id: 241, name: "Generic TPU Basic", extraColors: [], remainingG: 345, remainingPct: 34, rfid: false, alsoAssigned: [], assignedColor: "", assignedType: "", spoolTypes: [], filamentMm: 2.85 };
+    const slotSpool = { id: 241, name: "Generic TPU Basic", extraColors: [], remainingG: 345, remainingPct: 34, rfid: false, alsoAssigned: [], spoolman: false, assignedColor: "", assignedType: "", spoolTypes: [], filamentMm: 2.85 };
     expect(inventoryLine(hass, slotSpool)).toBe(`2,85${NBSP}mm${NBSP}·${NBSP}34${NBSP}%${NBSP}·${NBSP}345${NBSP}g`);
   });
 });

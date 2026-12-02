@@ -1,12 +1,13 @@
 // The slot dialog's data: what it opens with, the answers it waits for
 // (Bambu Studio's offer, the K profiles, the inventory's spools), each into
 // the dialog of its own open, and what its fields change.
-import { filamentOffer, kProfiles, spoolList } from "./actions";
+import { filamentOffer, kProfiles, spoolList, type SpoolPlace } from "./actions";
 import type { Dialog, DialogActions } from "./dialogs";
 import { filamentKey, inPalette, KEEP, matchingProfile, ownVendor, withoutScan, type FilamentDialog } from "./filament-dialog";
 import { formatPercent, stateOf } from "./format";
 import { t } from "./i18n";
-import type { Slot } from "./parts";
+import { slotOf, type Slot } from "./parts";
+import { whereOf } from "./inventory-dialog";
 import type { Hass, PrinterRefs } from "./types";
 
 /** The slot dialog's K field says the printer is slow after this long:
@@ -366,6 +367,25 @@ export class FilamentSession {
     unassign: () => {
       const dialog = this.host.dialog();
       if (dialog?.kind !== "filament") return;
+      const hass = this.host.hass();
+      const spool = slotOf(hass, dialog.entityId).inventory;
+      const others = spool?.spoolman ? spool.alsoAssigned.filter((place): place is Exclude<SpoolPlace, { here: true }> => !("here" in place && place.here)) : [];
+      if (others.length) {
+        // BamBuddy has no per-slot unassign for Spoolman: the spool leaves every slot.
+        const places = others.map((place) => whereOf({ hass, refs: this.host.refs() as PrinterRefs }, place).at).join(", ");
+        this.host.parkDialog();
+        this.host.dropSent();
+        this.host.setDialog({
+          kind: "confirm",
+          title: t(hass, "inv_unassign"),
+          text: t(hass, "inv_unassign_everywhere", { places }),
+          confirm: t(hass, "inv_unassign"),
+          danger: false,
+          action: ["bambuddy", "unassign_spool", { entity_id: dialog.entityId }],
+          key: filamentKey(dialog.entityId),
+        });
+        return;
+      }
       this.host.closeDialog();
       void this.host.run(filamentKey(dialog.entityId), "bambuddy", "unassign_spool", { entity_id: dialog.entityId });
     },

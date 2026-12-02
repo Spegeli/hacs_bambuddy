@@ -420,6 +420,7 @@ export const de: Texts = {
   inv_scan_manual: "Nummer eingeben",
   inv_empty_slot: "Das Fach ist leer. BamBuddy stellt es ein, sobald die Spule drin ist.",
   inv_unassign: "Zuweisung aufheben",
+  inv_unassign_everywhere: "Auch zugewiesen: {places}. BamBuddy nimmt die Spule dabei aus jedem Fach.",
   inv_assign: "Zuweisen",
   inv_busy_change: "{printer} wechselt gerade das Filament.",
   inv_location: "Lagerort",

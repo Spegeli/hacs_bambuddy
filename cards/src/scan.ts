@@ -7,10 +7,14 @@ import jsQR from "jsqr";
 /*! jsQR 1.4.0 (https://github.com/cozmo/jsQR), Apache License 2.0: its text in jsqr-LICENSE.txt beside the card's bundle, and at https://www.apache.org/licenses/LICENSE-2.0 */
 import type { Hass } from "./types";
 
-/** The spool's number on a BamBuddy label, or none. Spoolman's forms are no BamBuddy label. */
-export function parseSpoolQr(text: string): number | undefined {
+/** The spool's number on a BamBuddy label, or none. While Spoolman keeps the
+ * spools (`spoolman`) also on Spoolman's own spool label ("WEB+SPOOLMAN:S-7",
+ * or its address "/spool/show/7"), never its filament label (F-, /filament/show/). */
+export function parseSpoolQr(text: string, spoolman = false): number | undefined {
   const raw = text.trim();
   if (/^\d+$/.test(raw)) return positive(raw);
+  const own = /^web\+spoolman:s-(\d+)$/i.exec(raw)?.[1] ?? /^https?:\/\/[^?#]*\/spool\/show\/(\d+)\/?$/i.exec(raw)?.[1];
+  if (own !== undefined) return spoolman ? positive(own) : undefined;
   if (/^web\+spoolman:/i.test(raw)) return undefined;
   let value: string | null | undefined;
   try {
@@ -136,7 +140,7 @@ interface BusCommand {
 let stopRunning: (() => void) | undefined;
 
 /** Starts the app's scanner; the function it returns ends it (and is safe to call twice). */
-export function scanInApp(hass: Hass, texts: AppScanTexts, done: (end: AppScanEnd) => void): () => void {
+export function scanInApp(hass: Hass, texts: AppScanTexts, done: (end: AppScanEnd) => void, spoolman = false): () => void {
   stopRunning?.();
   const external = hass.auth?.external;
   if (!external) return () => undefined;
@@ -152,7 +156,7 @@ export function scanInApp(hass: Hass, texts: AppScanTexts, done: (end: AppScanEn
   const handle = (message: BusCommand): void => {
     if (message.type !== "command") return;
     if (message.command === "bar_code/scan_result") {
-      const id = message.payload?.format === "qr_code" ? parseSpoolQr(message.payload.rawValue ?? "") : undefined;
+      const id = message.payload?.format === "qr_code" ? parseSpoolQr(message.payload.rawValue ?? "", spoolman) : undefined;
       if (id === undefined) {
         external.fireMessage({ type: "bar_code/notify", payload: { message: texts.notLabel } });
         return;
@@ -228,7 +232,7 @@ function fitted(width: number, height: number, most: number): [number, number] {
 
 /** Reads the camera's picture until a spool label shows; a code that is no
  * label is reported and the reading goes on. The function it returns stops it. */
-export function scanFrames(video: HTMLVideoElement, found: (id: number) => void, foreign?: () => void): () => void {
+export function scanFrames(video: HTMLVideoElement, found: (id: number) => void, foreign?: () => void, spoolman = false): () => void {
   let stopped = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const look = async (): Promise<void> => {
@@ -237,7 +241,7 @@ export function scanFrames(video: HTMLVideoElement, found: (id: number) => void,
       const [width, height] = fitted(video.videoWidth, video.videoHeight, FRAME_MAX);
       const text = await currentDecoder().decode(video, width, height, false).catch(() => undefined);
       if (stopped) return;
-      const id = text === undefined ? undefined : parseSpoolQr(text);
+      const id = text === undefined ? undefined : parseSpoolQr(text, spoolman);
       if (id !== undefined) {
         stopped = true;
         found(id);
@@ -256,7 +260,7 @@ export function scanFrames(video: HTMLVideoElement, found: (id: number) => void,
 }
 
 /** The spool on a photo of its label, or what the photo lacked. */
-export async function decodePhoto(file: Blob): Promise<number | "no_code" | "not_label"> {
+export async function decodePhoto(file: Blob, spoolman = false): Promise<number | "no_code" | "not_label"> {
   let picture: ImageBitmap;
   try {
     picture = await createImageBitmap(file, { imageOrientation: "from-image" }).catch((error: unknown) => {
@@ -299,7 +303,7 @@ export async function decodePhoto(file: Blob): Promise<number | "no_code" | "not
       .decode(context ? canvas : picture, width, height, true)
       .catch(() => undefined);
     if (text === undefined) continue;
-    const id = parseSpoolQr(text);
+    const id = parseSpoolQr(text, spoolman);
     if (id !== undefined) return done(id);
     seen = true;
   }

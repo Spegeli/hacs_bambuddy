@@ -45,6 +45,25 @@ describe("parseSpoolQr", () => {
   });
 });
 
+describe("parseSpoolQr with Spoolman", () => {
+  it("reads Spoolman's own spool labels while Spoolman keeps the spools", () => {
+    expect(parseSpoolQr("WEB+SPOOLMAN:S-7", true)).toBe(7);
+    expect(parseSpoolQr("web+spoolman:s-12", true)).toBe(12);
+    expect(parseSpoolQr("http://spoolman.local:7912/spool/show/9", true)).toBe(9);
+    expect(parseSpoolQr("https://sm.example/spool/show/9/", true)).toBe(9);
+    // BamBuddy's labels name the same Spoolman number.
+    expect(parseSpoolQr("http://bb/inventory?spool=4", true)).toBe(4);
+  });
+
+  it("refuses Spoolman's filament labels, and its spool labels for BamBuddy's own inventory", () => {
+    for (const text of ["WEB+SPOOLMAN:F-7", "http://spoolman.local:7912/filament/show/7", "web+spoolman:s-0"]) {
+      expect(parseSpoolQr(text, true), text).toBeUndefined();
+    }
+    expect(parseSpoolQr("WEB+SPOOLMAN:S-7")).toBeUndefined();
+    expect(parseSpoolQr("http://spoolman.local:7912/spool/show/9")).toBeUndefined();
+  });
+});
+
 describe("scanWay", () => {
   it("chooses the app's scanner, else the camera, else none", () => {
     expect(scanWay(hassWith({ external: { config: { hasBarCodeScanner: 1 }, fireMessage: vi.fn() } }))).toBe("app");

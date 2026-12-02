@@ -486,6 +486,8 @@ export interface InventorySpool {
   rfid: boolean;
   /** The other slots it is assigned to: BamBuddy can hold a spool in two. */
   alsoAssigned: SpoolPlace[];
+  /** Spoolman keeps it: unassigning takes it out of every slot. */
+  spoolman: boolean;
   /** The colour (RRGGBBAA) and type BamBuddy matched the slot with; empty
    * where it was assigned to an empty slot. */
   assignedColor: string;
@@ -527,6 +529,7 @@ function inventorySpool(value: unknown): InventorySpool | undefined {
     name: spool["name"],
     ...spoolBasics(spool),
     alsoAssigned: placesOf(spool["also_assigned"]),
+    spoolman: spool["source"] === "spoolman",
     assignedColor: textOrUndefined(spool["assigned_color"]) ?? "",
     assignedType: textOrUndefined(spool["assigned_type"]) ?? "",
     spoolTypes: Array.isArray(spool["spool_types"]) ? spool["spool_types"].filter((item): item is string => typeof item === "string") : [],

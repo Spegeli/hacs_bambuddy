@@ -162,6 +162,8 @@ export interface ListedSpool {
 export interface SpoolList {
   /** The spool assigned to the slot. */
   assigned?: number;
+  /** Spoolman keeps the spools (BamBuddy's Spoolman mode): its own labels scan too. */
+  spoolman: boolean;
   spools: ListedSpool[];
 }
 
@@ -241,7 +243,7 @@ export async function spoolList(hass: Hass, entityId: string): Promise<SpoolList
     };
   });
   const assigned = response["assigned"];
-  return { ...(typeof assigned === "number" ? { assigned } : {}), spools };
+  return { ...(typeof assigned === "number" ? { assigned } : {}), spoolman: response["source"] === "spoolman", spools };
 }
 
 /** An object of the running print, as the integration lists it. */

@@ -424,6 +424,7 @@ export const en = {
   inv_scan_manual: "Enter the number",
   inv_empty_slot: "The slot is empty. BamBuddy sets it once the spool is in.",
   inv_unassign: "Remove assignment",
+  inv_unassign_everywhere: "Also assigned: {places}. BamBuddy takes the spool out of every slot.",
   inv_assign: "Assign",
   inv_busy_change: "{printer} is changing filament.",
   inv_location: "Storage location",

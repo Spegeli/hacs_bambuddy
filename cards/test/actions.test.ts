@@ -115,6 +115,7 @@ describe("the inventory's spools for a slot", () => {
       }),
     });
     expect(await spoolList(hass, "sensor.slot")).toEqual({
+      spoolman: false,
       spools: [
         {
           id: 4,
