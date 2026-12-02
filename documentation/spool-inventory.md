@@ -10,9 +10,13 @@ Show and assign the spools of BamBuddy's inventory from Home Assistant.
 
 The inventory here is BamBuddy's own [spool inventory](glossary.md#spool-inventory), or, while [Spoolman](glossary.md#spoolman) keeps the spools in BamBuddy, BamBuddy's Spoolman inventory: the same page then shows Spoolman's spools, what is left of them as Spoolman has it, and the slots BamBuddy assigned them to. The slot's sensor names where its spool comes from (`source`: `bambuddy` or `spoolman`).
 
-- **Assigning** goes to BamBuddy's Spoolman slots; a spool in another slot moves in the same step.
-- **Removing** a Spoolman spool's assignment frees every slot BamBuddy holds it in.
-- **Scanning a label** reads BamBuddy's labels, which carry the spool's number; Spoolman's own `web+spoolman:` labels are not read.
+- **Assigning** goes to BamBuddy's Spoolman slots. A spool in another slot moves: from BamBuddy 1.3.0 in one step; BamBuddy 1.2.5.7 cannot move one, so the integration takes it out of its slots first. Should the assignment then fail, the spool is in no slot, and the message says so.
+- **Removing** a Spoolman spool's assignment frees every slot BamBuddy holds it in: BamBuddy has no way to free one slot of it. Where the spool sits in more than one, the card asks first.
+- **Another color or type** set in the slot keeps the assignment: BamBuddy ends it only when the spool is taken out, after two minutes. The card's warning about it shows for BamBuddy's own inventory only.
+- **Scanning a label** reads BamBuddy's labels, and Spoolman's own spool labels (`WEB+SPOOLMAN:S-7`, or its address `…/spool/show/7`). Its filament labels name no spool.
+- **Spoolman not reachable:** the spools cannot be read; the inventory keeps what it showed once, and shows nothing from the second failed read until Spoolman is back.
+- **Changes made in Spoolman itself** (a weight from a scale, an archived spool) reach BamBuddy without a live message: they show at the next read, within a minute.
+- **An archived spool** is not in the list and cannot be assigned.
 
 ## What the card shows
 
@@ -111,7 +115,7 @@ BamBuddy keeps an assignment only while the slot matches the spool. So in the ta
 |---|---|
 | Setting this ends the assignment of …. | The new color or type no longer matches the spool |
 
-Another color or another type (for example PETG instead of PLA) ends the assignment. A very close color does not. Up to BamBuddy 1.3.1, resetting the slot ends it too; from 1.3.2 an AMS slot keeps it while the spool stays in, and an external spool loses it after two minutes.
+In BamBuddy's own inventory, another color or another type (for example PETG instead of PLA) ends the assignment. A very close color does not. Up to BamBuddy 1.3.1, resetting the slot ends it too; from 1.3.2 an AMS slot keeps it while the spool stays in, and an external spool loses it after two minutes.
 
 ## Remove an assignment
 

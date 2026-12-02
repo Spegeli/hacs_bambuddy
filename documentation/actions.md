@@ -185,7 +185,7 @@ Needs a key with **Manage Inventory**. Refused:
 
 Removes the slot's link to its spool. Nothing is sent to the printer, so it also works during a print and while the printer is offline. The slot keeps its filament.
 
-Needs a key with **Manage Inventory**. Refused for a slot without an assigned spool.
+Needs a key with **Manage Inventory**. Refused for a slot without an assigned spool. While Spoolman keeps the spools, BamBuddy frees the spool from every slot it holds it in.
 
 ### `bambuddy.get_spools`
 
@@ -194,6 +194,7 @@ Returns the inventory's spools, read fresh, the slot's first. Read Status is eno
 | Field | What it holds |
 |---|---|
 | `assigned` | The number of the slot's spool, or `null` |
+| `source` | Where the spools are kept: `bambuddy` or `spoolman` |
 | `spools` | The list below |
 
 Each spool has its `id`, `name`, `brand`, `material`, `color_name`, `remaining_g`, `remaining_pct`, `storage_location`, `filament_diameter` (1.75 or 2.85, from its profile) and more, and:
