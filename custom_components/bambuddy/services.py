@@ -59,6 +59,7 @@ from .models import (
     find_tray,
     has_heater,
     has_rfid,
+    is_int,
     hms_answers,
     hms_code,
     input_global_id,
@@ -636,20 +637,57 @@ def _inventory(coordinator: BamBuddyPrinterCoordinator, *, assigning: bool) -> t
 
 
 def _inventory_failure(
-    err: BamBuddyError, *, not_found: Literal["spool_not_found", "no_assignment"] = "spool_not_found", spool: int = 0
+    err: BamBuddyError,
+    *,
+    not_found: Literal["spool_not_found", "no_assignment"] = "spool_not_found",
+    spool: int = 0,
+    printer: str = "",
 ) -> HomeAssistantError:
     """BamBuddy's answer to an inventory write, in words: these routes need
-    only optional permissions, so a refusal is no matter for the key's guard."""
+    only optional permissions, so a refusal is no matter for the key's guard.
+    In Spoolman mode BamBuddy also refuses for Spoolman itself: not reachable,
+    not set up, or switched off since the read."""
     if isinstance(err, (BamBuddyAuthError, BamBuddyPermissionError)):
         return refuse("inventory_not_allowed")
+    detail = err.detail.lower() if isinstance(err, BamBuddyApiError) else ""
+    if "did not clear" in detail:
+        # BamBuddy 1.3's move that could not clear the old slot's tag: its own words.
+        return command_error(err)
     if isinstance(err, BamBuddyNotFoundError):
+        if detail == "printer not found":
+            return refuse("printer_not_listed", printer=printer)
         return refuse("no_assignment") if not_found == "no_assignment" else refuse("spool_not_found", spool=str(spool))
-    if isinstance(err, BamBuddyApiError) and err.status == 400 and "archived" in err.detail.lower():
+    if isinstance(err, BamBuddyApiError) and err.status == 400 and "archived" in detail:
         return refuse("spool_archived")
+    if isinstance(err, BamBuddyApiError) and err.status in (400, 503) and "spoolman" in detail:
+        return refuse("inventory_not_shown")
     if isinstance(err, BamBuddyConnectionError):
         # Timed out: a write may still have reached BamBuddy.
         return connection_error(err)
     return command_error(err)
+
+
+def _mode_off(err: BamBuddyError) -> bool:
+    """BamBuddy left Spoolman mode since our read: its own table is another numbering."""
+    return isinstance(err, BamBuddyApiError) and "not enabled" in err.detail.lower()
+
+
+async def _spoolman_places(inventory: BamBuddyInventoryCoordinator) -> list[tuple[int, int, int, int]] | None:
+    """BamBuddy's Spoolman slot table now: (printer, ams, tray, spool) per row; None
+    where it cannot be read. Its own table only -- it answers while Spoolman is down,
+    where the spools read fails."""
+    try:
+        rows = await inventory.client.get_spoolman_assignments()
+    except BamBuddyError:
+        return None
+    places: list[tuple[int, int, int, int]] = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        numbers = [number for key in ("printer_id", "ams_id", "tray_id", "spoolman_spool_id") if is_int(number := row.get(key))]
+        if len(numbers) == 4:
+            places.append((numbers[0], numbers[1], numbers[2], numbers[3]))
+    return places
 
 
 async def _fresh_inventory(inventory: BamBuddyInventoryCoordinator) -> InventoryData:
@@ -691,6 +729,9 @@ async def _assign_spool(hass: HomeAssistant, call: ServiceCall) -> None:
         raise refuse("rfid_spool")
     fresh = await _fresh_inventory(inventory)
     spool = fresh.spools.get(spool_id)
+    if spool is None and fresh.spoolman:
+        # Spoolman's list leaves archived spools out, and BamBuddy 1.2.5.7 would assign one.
+        raise refuse("spool_not_found", spool=str(spool_id))
     fit = spool_fit(spool, _filament_slot(data, ams, slot)) if spool is not None else None
     elsewhere = fresh.places_of(spool_id, besides=(coordinator.printer_id, ams, slot))
     if spool is not None and spool.bambu_chip and elsewhere:
@@ -702,18 +743,51 @@ async def _assign_spool(hass: HomeAssistant, call: ServiceCall) -> None:
     if fit in _SPOOL_REFUSALS:
         raise refuse(_SPOOL_REFUSALS[fit])
     printer_id = coordinator.printer_id
-    spoolman = {"spoolman": True} if fresh.spoolman else {}
+    printer = coordinator.short_name
+
+    async def placed() -> bool | None:
+        """Whether BamBuddy's Spoolman table holds the spool now; None where it cannot be read."""
+        rows = await _spoolman_places(inventory)
+        return None if rows is None else any(row[3] == spool_id for row in rows)
+
+    async def assign_spoolman() -> None:
+        if elsewhere and not fresh.moves:
+            # BamBuddy 1.2.5.7 knows no move: free the spool's slots, then assign.
+            # Its DELETE commits before it asks Spoolman, so an error may come after.
+            try:
+                old = elsewhere[0]
+                await inventory.client.unassign_spool(old.printer_id, old.ams_id, old.tray_id, spoolman_spool_id=spool_id)
+            except BamBuddyError as err:
+                if not _mode_off(err) and await placed() is False:
+                    raise refuse("spool_unplaced", spool=str(spool_id)) from err
+                raise _inventory_failure(err, spool=spool_id, printer=printer) from err
+            try:
+                await inventory.client.assign_spool(spool_id, printer_id, ams, slot, move=False, spoolman=True)
+            except BamBuddyError as err:
+                # Its slots were freed: unless the table shows it placed, it is in none.
+                if not await placed():
+                    raise refuse("spool_unplaced", spool=str(spool_id)) from err
+                raise _inventory_failure(err, spool=spool_id, printer=printer) from err
+            return
+        try:
+            # BamBuddy 1.3 moves it in one commit and clears the old slot's tag.
+            await inventory.client.assign_spool(spool_id, printer_id, ams, slot, move=bool(elsewhere), spoolman=True)
+        except BamBuddyError as err:
+            raise _inventory_failure(err, spool=spool_id, printer=printer) from err
 
     async def assign() -> None:
         try:
-            # Spoolman's table: the move frees the other slots in BamBuddy's own commit.
-            for row in [] if fresh.spoolman else elsewhere:
-                # Gone since the read: nothing to take out.
-                with contextlib.suppress(BamBuddyNotFoundError):
-                    await inventory.client.unassign_spool(row.printer_id, row.ams_id, row.tray_id)
-            await inventory.client.assign_spool(spool_id, printer_id, ams, slot, move=bool(elsewhere), **spoolman)
-        except BamBuddyError as err:
-            raise _inventory_failure(err, spool=spool_id) from err
+            if fresh.spoolman:
+                await assign_spoolman()
+                return
+            try:
+                for row in elsewhere:
+                    # Gone since the read: nothing to take out.
+                    with contextlib.suppress(BamBuddyNotFoundError):
+                        await inventory.client.unassign_spool(row.printer_id, row.ams_id, row.tray_id)
+                await inventory.client.assign_spool(spool_id, printer_id, ams, slot, move=bool(elsewhere))
+            except BamBuddyError as err:
+                raise _inventory_failure(err, spool=spool_id, printer=printer) from err
         finally:
             await inventory.async_request_refresh()
 
@@ -726,17 +800,30 @@ async def _unassign_spool(hass: HomeAssistant, call: ServiceCall) -> None:
     coordinator, ams, slot, _tray = _place(hass, call.data[ATTR_ENTITY_ID])
     inventory, known = _inventory(coordinator, assigning=True)
     printer_id = coordinator.printer_id
+    if known.spoolman:
+        # The DELETE frees a spool from every slot: it goes by the spool the slot holds now.
+        known = await _fresh_inventory(inventory)
     spool = known.at(printer_id, ams, slot)
     if spool is None:
         raise refuse("no_assignment")
     # A Spoolman spool's link goes by the spool (BamBuddy frees each slot it held).
     by_spool = {"spoolman_spool_id": spool.id} if known.spoolman else {}
 
+    async def gone(err: BamBuddyError) -> bool:
+        """Whether BamBuddy's Spoolman table holds the spool in the slot no more."""
+        if _mode_off(err):
+            return False
+        rows = await _spoolman_places(inventory)
+        return rows is not None and (printer_id, ams, slot, spool.id) not in rows
+
     async def unassign() -> None:
         try:
             await inventory.client.unassign_spool(printer_id, ams, slot, **by_spool)
         except BamBuddyError as err:
-            raise _inventory_failure(err, not_found="no_assignment") from err
+            if known.spoolman and await gone(err):
+                # BamBuddy 1.2.5.7 commits the DELETE, then asks Spoolman: done all the same.
+                return
+            raise _inventory_failure(err, not_found="no_assignment", printer=coordinator.short_name) from err
         finally:
             await inventory.async_request_refresh()
 
@@ -813,7 +900,7 @@ async def _get_spools(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse
     for item in order:
         elsewhere = fresh.places_of(item.id, besides=here)
         spools.append(_spool_answer(item, here, fresh, target, await _printing(coordinator, elsewhere, read), known))
-    return {"assigned": assigned.id if assigned else None, "spools": spools}
+    return {"assigned": assigned.id if assigned else None, "source": "spoolman" if fresh.spoolman else "bambuddy", "spools": spools}
 
 
 def _online(coordinator: BamBuddyPrinterCoordinator) -> None:

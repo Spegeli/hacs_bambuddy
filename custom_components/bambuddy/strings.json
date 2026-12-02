@@ -1096,13 +1096,13 @@
       "message": "The API key may not assign spools: it lacks Manage Inventory."
     },
     "inventory_not_shown": {
-      "message": "BamBuddy's spool inventory cannot be read now."
+      "message": "BamBuddy's spool inventory cannot be read now, or Spoolman cannot be reached."
     },
     "spool_not_found": {
-      "message": "BamBuddy has no spool {spool}."
+      "message": "Spool {spool} is not in the inventory."
     },
     "spool_archived": {
-      "message": "This spool is archived in BamBuddy."
+      "message": "This spool is archived."
     },
     "spool_not_for_nozzle": {
       "message": "The spool does not fit this nozzle."
@@ -1133,6 +1133,9 @@
     },
     "unload_slot_other_printer": {
       "message": "The slot belongs to another printer than the chosen device."
+    },
+    "spool_unplaced": {
+      "message": "Spool {spool} was taken out of its previous slot but not assigned again. It is now in no slot."
     }
   },
   "issues": {
@@ -1413,7 +1416,7 @@
     },
     "unassign_spool": {
       "name": "Remove spool assignment",
-      "description": "Removes a slot's link to its inventory spool. Nothing is sent to the printer: the slot keeps its filament. Needs an API key with Manage Inventory.",
+      "description": "Removes a slot's link to its inventory spool. Nothing is sent to the printer: the slot keeps its filament. Needs an API key with Manage Inventory. While Spoolman keeps the spools, BamBuddy frees the spool from every slot.",
       "fields": {
         "entity_id": {
           "name": "Slot",

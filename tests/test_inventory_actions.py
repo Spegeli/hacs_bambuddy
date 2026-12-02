@@ -534,3 +534,197 @@ async def test_a_tpu_tool_s_slot_lists_only_2_85_mm_spools_as_fitting(hass: Home
     assert fits[7] is None
     assert fits[8] is not None
     assert fits[1] is not None
+
+
+async def test_a_spoolman_spool_moves_in_two_steps_on_bambuddy_1_2_5_7(hass: HomeAssistant, bambuddy_api: SimpleNamespace) -> None:
+    """1.2.5.7 knows no `move`: the spool's slots are freed first, then it is assigned."""
+    with_spoolman_inventory(bambuddy_api, bambuddy_1_3=False)
+    idle(bambuddy_api)
+    entry = await set_up(hass, X1C)
+
+    await call_action(hass, "assign_spool", entity_id=_slot(hass, entry, 4), spool_id=1)
+
+    bambuddy_api.unassign_spool.assert_awaited_once_with(X1C, 0, 2, spoolman_spool_id=1)
+    bambuddy_api.assign_spool.assert_awaited_once_with(1, X1C, 0, 3, move=False, spoolman=True)
+
+
+def _spoolman_down_after_setup(bambuddy_api: SimpleNamespace) -> None:
+    """Spoolman went down: BamBuddy's spools read answers 503, its own slot table still answers."""
+    bambuddy_api.get_spoolman_spools.side_effect = BamBuddyApiError(503, "Spoolman server is not reachable")
+
+
+def _spool_1_freed(bambuddy_api: SimpleNamespace) -> None:
+    """BamBuddy's table without spool 1's rows: what its DELETE committed."""
+    rows = bambuddy_api.get_spoolman_assignments.return_value
+    bambuddy_api.get_spoolman_assignments.return_value = [row for row in rows if row["spoolman_spool_id"] != 1]
+
+
+async def test_a_spoolman_spool_freed_but_not_assigned_says_so(hass: HomeAssistant, bambuddy_api: SimpleNamespace) -> None:
+    """1.2.5.7: the assignment fails after the spool's slots were freed -- it is in no slot now."""
+    with_spoolman_inventory(bambuddy_api, bambuddy_1_3=False)
+    idle(bambuddy_api)
+    entry = await set_up(hass, X1C)
+
+    def delete(*args: Any, **kwargs: Any) -> None:
+        # Spoolman goes down after the DELETE committed: the spools read fails as well,
+        # only BamBuddy's own slot table answers.
+        _spool_1_freed(bambuddy_api)
+        _spoolman_down_after_setup(bambuddy_api)
+
+    bambuddy_api.unassign_spool.side_effect = delete
+    bambuddy_api.assign_spool.side_effect = BamBuddyApiError(503, "Spoolman server is not reachable")
+
+    with pytest.raises(ServiceValidationError) as raised:
+        await call_action(hass, "assign_spool", entity_id=_slot(hass, entry, 4), spool_id=1)
+
+    assert raised.value.translation_key == "spool_unplaced"
+    assert raised.value.translation_placeholders == {"spool": "1"}
+
+
+async def test_a_spoolman_delete_that_failed_after_its_commit_says_so(hass: HomeAssistant, bambuddy_api: SimpleNamespace) -> None:
+    """1.2.5.7's DELETE commits, then asks Spoolman and passes on its 503: the spool is in no slot."""
+    with_spoolman_inventory(bambuddy_api, bambuddy_1_3=False)
+    idle(bambuddy_api)
+    entry = await set_up(hass, X1C)
+
+    def delete(*args: Any, **kwargs: Any) -> None:
+        _spool_1_freed(bambuddy_api)
+        _spoolman_down_after_setup(bambuddy_api)
+        raise BamBuddyApiError(503, "Spoolman server is not reachable")
+
+    bambuddy_api.unassign_spool.side_effect = delete
+
+    with pytest.raises(ServiceValidationError) as raised:
+        await call_action(hass, "assign_spool", entity_id=_slot(hass, entry, 4), spool_id=1)
+
+    assert raised.value.translation_key == "spool_unplaced"
+    bambuddy_api.assign_spool.assert_not_awaited()
+
+
+async def test_a_spoolman_unassign_that_failed_after_its_commit_is_done(hass: HomeAssistant, bambuddy_api: SimpleNamespace) -> None:
+    """The spool's slots are gone, as asked: BamBuddy's later error is no failure."""
+    with_spoolman_inventory(bambuddy_api, bambuddy_1_3=False)
+    entry = await set_up(hass, X1C)
+
+    def delete(*args: Any, **kwargs: Any) -> None:
+        _spool_1_freed(bambuddy_api)
+        _spoolman_down_after_setup(bambuddy_api)
+        raise BamBuddyApiError(503, "Spoolman server is not reachable")
+
+    bambuddy_api.unassign_spool.side_effect = delete
+
+    await call_action(hass, "unassign_spool", entity_id=_slot(hass, entry, 3))
+
+
+@pytest.mark.parametrize(
+    ("error", "key", "placeholders"),
+    [
+        (BamBuddyApiError(503, "Spoolman server is not reachable"), "inventory_not_shown", None),
+        (BamBuddyApiError(400, "Spoolman integration is not enabled"), "inventory_not_shown", None),
+        (BamBuddyApiError(400, "Spoolman URL is not configured"), "inventory_not_shown", None),
+        (BamBuddyNotFoundError(404, "Printer not found"), "printer_not_listed", {"printer": "Workshop"}),
+        (BamBuddyNotFoundError(404, "Spool not found in Spoolman"), "spool_not_found", {"spool": "7"}),
+        (BamBuddyApiError(400, "Cannot assign an archived spool"), "spool_archived", None),
+    ],
+)
+async def test_bambuddys_spoolman_refusals_in_words(
+    hass: HomeAssistant, bambuddy_api: SimpleNamespace, error: BamBuddyApiError, key: str, placeholders: dict[str, str] | None
+) -> None:
+    with_spoolman_inventory(bambuddy_api, _extra(7))
+    idle(bambuddy_api)
+    entry = await set_up(hass, X1C)
+    bambuddy_api.assign_spool.side_effect = error
+
+    with pytest.raises(ServiceValidationError) as raised:
+        await call_action(hass, "assign_spool", entity_id=_slot(hass, entry, 3), spool_id=7)
+
+    assert raised.value.translation_key == key
+    if placeholders is not None:
+        assert raised.value.translation_placeholders == placeholders
+
+
+async def test_spoolmans_tag_error_is_bambuddys_own_text(hass: HomeAssistant, bambuddy_api: SimpleNamespace) -> None:
+    """1.3.2's move that could not clear the old slot's tag: not "unreachable"."""
+    with_spoolman_inventory(bambuddy_api)
+    idle(bambuddy_api)
+    entry = await set_up(hass, X1C)
+    bambuddy_api.assign_spool.side_effect = BamBuddyApiError(503, "Spoolman did not clear the spool's tag for its old slot, so the spool was not moved")
+
+    with pytest.raises(HomeAssistantError) as raised:
+        await call_action(hass, "assign_spool", entity_id=_slot(hass, entry, 4), spool_id=1)
+
+    assert not isinstance(raised.value, ServiceValidationError)
+
+
+async def test_a_spoolman_spool_the_read_lacks_is_refused_here(hass: HomeAssistant, bambuddy_api: SimpleNamespace) -> None:
+    """An archived Spoolman spool is not in the list, and BamBuddy 1.2.5.7 would assign it."""
+    with_spoolman_inventory(bambuddy_api, bambuddy_1_3=False)
+    idle(bambuddy_api)
+    entry = await set_up(hass, X1C)
+
+    with pytest.raises(ServiceValidationError) as raised:
+        await call_action(hass, "assign_spool", entity_id=_slot(hass, entry, 3), spool_id=77)
+
+    assert raised.value.translation_key == "spool_not_found"
+    bambuddy_api.assign_spool.assert_not_awaited()
+
+
+async def test_the_spool_list_names_its_source(hass: HomeAssistant, bambuddy_api: SimpleNamespace) -> None:
+    """The card reads Spoolman's own labels only while Spoolman keeps the spools."""
+    with_inventory(bambuddy_api)
+    entry = await set_up(hass, X1C)
+    answer = await call_action(hass, "get_spools", response=True, entity_id=_slot(hass, entry, 3))
+    assert answer["source"] == "bambuddy"
+
+    with_spoolman_inventory(bambuddy_api)
+    await entry.runtime_data.inventory.async_refresh()
+    answer = await call_action(hass, "get_spools", response=True, entity_id=_slot(hass, entry, 3))
+    assert answer["source"] == "spoolman"
+
+
+async def test_a_spoolman_spool_without_a_material_is_listed_and_judged(hass: HomeAssistant, bambuddy_api: SimpleNamespace) -> None:
+    """An empty material names no type and fits wherever nothing says otherwise."""
+    with_spoolman_inventory(bambuddy_api, _extra(9, brand=None, material="", subtype=None, color_name="Galaxy Black", data_origin="spoolman"))
+    entry = await set_up(hass, X1C)
+    answer = await call_action(hass, "get_spools", response=True, entity_id=_slot(hass, entry, 3))
+    galaxy = next(spool for spool in answer["spools"] if spool["id"] == 9)
+    assert (galaxy["name"], galaxy["type"], galaxy["fits"]) == ("Galaxy Black", "", None)
+
+
+async def test_a_spoolman_unassign_goes_by_the_spool_the_slot_holds_now(hass: HomeAssistant, bambuddy_api: SimpleNamespace) -> None:
+    """The DELETE frees a spool from every slot: it goes by a fresh read, never by an older one."""
+    with_spoolman_inventory(bambuddy_api)
+    entry = await set_up(hass, X1C)
+    rows = bambuddy_api.get_spoolman_assignments.return_value
+    bambuddy_api.get_spoolman_assignments.return_value = [
+        {**row, "spoolman_spool_id": 3} if (row["printer_id"], row["tray_id"]) == (1, 2) else row for row in rows
+    ]
+
+    await call_action(hass, "unassign_spool", entity_id=_slot(hass, entry, 3))
+
+    bambuddy_api.unassign_spool.assert_awaited_once_with(X1C, 0, 2, spoolman_spool_id=3)
+
+
+async def test_a_spoolman_unassign_of_a_slot_emptied_since_is_refused(hass: HomeAssistant, bambuddy_api: SimpleNamespace) -> None:
+    with_spoolman_inventory(bambuddy_api)
+    entry = await set_up(hass, X1C)
+    _spool_1_freed(bambuddy_api)
+
+    with pytest.raises(ServiceValidationError) as raised:
+        await call_action(hass, "unassign_spool", entity_id=_slot(hass, entry, 3))
+
+    assert raised.value.translation_key == "no_assignment"
+    bambuddy_api.unassign_spool.assert_not_awaited()
+
+
+async def test_spoolman_switched_off_mid_unassign_is_no_success(hass: HomeAssistant, bambuddy_api: SimpleNamespace) -> None:
+    """BamBuddy left Spoolman mode between the read and the DELETE: its own table is another
+    numbering, so it says nothing of the Spoolman spool -- the refusal stands."""
+    with_spoolman_inventory(bambuddy_api)
+    entry = await set_up(hass, X1C)
+    bambuddy_api.unassign_spool.side_effect = BamBuddyApiError(400, "Spoolman integration is not enabled")
+
+    with pytest.raises(ServiceValidationError) as raised:
+        await call_action(hass, "unassign_spool", entity_id=_slot(hass, entry, 3))
+
+    assert raised.value.translation_key == "inventory_not_shown"

@@ -89,6 +89,60 @@ def test_a_spoolman_row_without_its_spool_number_is_none() -> None:
     assert data.placed == []
 
 
+async def test_a_refused_inventory_read_is_not_shown_and_starts_no_reauth(
+    hass: HomeAssistant, bambuddy_api: SimpleNamespace
+) -> None:
+    """The inventory needs only optional permissions: a refusal (an owner
+    without inventory:read) never reaches the key guard."""
+    bambuddy_api.get_spool_assignments.side_effect = BamBuddyPermissionError(
+        403, "Permission denied", path="/api/v1/inventory/assignments"
+    )
+    with patch.object(KeyGuard, "async_read_refused") as refused:
+        entry = await set_up(hass, X1C)
+
+    assert entry.runtime_data.inventory.data.shown is False
+    refused.assert_not_called()
+    assert not hass.config_entries.flow.async_progress()
+
+
+async def test_one_failed_read_keeps_the_last_data(hass: HomeAssistant, bambuddy_api: SimpleNamespace) -> None:
+    """A read BamBuddy did not answer once keeps what was shown; a second in a row does not."""
+    with_inventory(bambuddy_api)
+    entry = await set_up(hass, X1C)
+    inventory = entry.runtime_data.inventory
+
+    bambuddy_api.get_spoolman_status.side_effect = BamBuddyConnectionError("down")
+    await _refresh(hass, inventory)
+    assert inventory.data.shown
+    assert inventory.data.at(X1C, 0, 2) is not None
+
+    await _refresh(hass, inventory)
+    assert inventory.data.shown is False
+
+    bambuddy_api.get_spoolman_status.side_effect = None
+    await _refresh(hass, inventory)
+    assert inventory.data.shown
+
+
+@pytest.mark.parametrize(
+    ("me", "spools", "assignable"),
+    [
+        ("auth_me_control.json", True, True),
+        ("auth_me_control_no_inventory.json", True, False),
+        ("auth_me_control.json", False, False),
+    ],
+)
+async def test_assignable_needs_inventory_update_and_a_spool(
+    hass: HomeAssistant, bambuddy_api: SimpleNamespace, me: str, spools: bool, assignable: bool
+) -> None:
+    bambuddy_api.get_auth_me.return_value = load_fixture(me)
+    if spools:
+        with_inventory(bambuddy_api)
+    entry = await set_up(hass, X1C)
+
+    assert entry.runtime_data.inventory.assignable is assignable
+
+
 def _spool(**fields: Any) -> Spool:
     spool = spool_of(spool_row(**fields))
     assert spool is not None
@@ -301,3 +355,16 @@ def test_the_entrys_printers_count_their_external_places_by_model_first() -> Non
     }
     coordinator = SimpleNamespace(config_entry=SimpleNamespace(runtime_data=SimpleNamespace(printers=printers)))
     assert external_counts(coordinator) == {1: 9, 2: 2, 3: 1, 5: 2}  # type: ignore[arg-type]
+
+
+def test_a_spoolman_spool_without_a_material_still_has_a_name() -> None:
+    """Spoolman's material is free text and may be empty: the colour name, else the number."""
+    assert _spool(brand=None, material="", subtype=None, color_name="Galaxy Black").name == "Galaxy Black"
+    assert _spool(id=12, brand=None, material="", subtype=None, color_name=None).name == "#12"
+
+
+def test_bambuddys_slot_fallback_tag_is_no_chip() -> None:
+    """In Spoolman mode BamBuddy stores a 16-hex tag of the slot on a spool that has no chip."""
+    assert _spool(data_origin="spoolman", tag_uid="0A1B2C3D00010002", tray_uuid=None).rfid is False
+    assert _spool(data_origin="spoolman", tag_uid="04A1B2C3", tray_uuid=None).rfid is True
+    assert _spool(tag_uid="0A1B2C3D00010002", tray_uuid=None).rfid is True

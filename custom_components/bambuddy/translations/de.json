@@ -1096,13 +1096,13 @@
       "message": "Der API-Schlüssel darf keine Spulen zuweisen: Ihm fehlt „Bestand verwalten“."
     },
     "inventory_not_shown": {
-      "message": "BamBuddys Spuleninventar lässt sich gerade nicht lesen."
+      "message": "BamBuddys Spuleninventar lässt sich gerade nicht lesen, oder Spoolman ist nicht erreichbar."
     },
     "spool_not_found": {
-      "message": "BamBuddy hat keine Spule {spool}."
+      "message": "Die Spule {spool} ist nicht im Inventar."
     },
     "spool_archived": {
-      "message": "Diese Spule ist in BamBuddy archiviert."
+      "message": "Diese Spule ist archiviert."
     },
     "spool_not_for_nozzle": {
       "message": "Die Spule passt nicht zu dieser Düse."
@@ -1133,6 +1133,9 @@
     },
     "unload_slot_other_printer": {
       "message": "Das Fach gehört zu einem anderen Drucker als das gewählte Gerät."
+    },
+    "spool_unplaced": {
+      "message": "Die Spule {spool} wurde aus ihrem bisherigen Fach genommen, aber nicht neu zugewiesen. Sie steckt jetzt in keinem Fach."
     }
   },
   "issues": {
@@ -1413,7 +1416,7 @@
     },
     "unassign_spool": {
       "name": "Spulenzuweisung aufheben",
-      "description": "Hebt die Verknüpfung eines Fachs mit seiner Inventarspule auf. An den Drucker geht nichts: Das Fach behält sein Filament. Braucht einen API-Schlüssel mit „Bestand verwalten“.",
+      "description": "Hebt die Verknüpfung eines Fachs mit seiner Inventarspule auf. An den Drucker geht nichts: Das Fach behält sein Filament. Braucht einen API-Schlüssel mit „Bestand verwalten“. Verwaltet Spoolman die Spulen, nimmt BamBuddy die Spule aus jedem Fach.",
       "fields": {
         "entity_id": {
           "name": "Fach",

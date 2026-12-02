@@ -59,8 +59,9 @@ class Spool:
 
     @property
     def name(self) -> str:
-        """As BamBuddy names it: brand, material, subtype ("Geeetech PLA Basic")."""
-        return " ".join(part for part in (self.brand, self.material, self.subtype) if part)
+        """As BamBuddy names it: brand, material, subtype ("Geeetech PLA Basic");
+        a Spoolman spool without any of them by its colour name, else its number."""
+        return " ".join(part for part in (self.brand, self.material, self.subtype) if part) or self.color_name or f"#{self.id}"
 
     @property
     def remaining_g(self) -> int:
@@ -116,12 +117,15 @@ class Placed:
 @dataclass(frozen=True)
 class InventoryData:
     """What the last good read found. `shown`: the slots readable;
-    `spoolman`: the spools are Spoolman's (BamBuddy's Spoolman mode)."""
+    `spoolman`: the spools are Spoolman's (BamBuddy's Spoolman mode);
+    `moves`: BamBuddy moves a Spoolman spool in one step (1.3.0+, whose
+    Spoolman status names `native_tags`); 1.2.5.7 does not."""
 
     shown: bool
     spools: dict[int, Spool] = field(default_factory=dict)
     placed: list[Placed] = field(default_factory=list)
     spoolman: bool = False
+    moves: bool = False
 
     def row_at(self, slot: tuple[int, int, int]) -> Placed | None:
         """The assignment of a slot (printer, AMS, tray), if any."""
@@ -142,6 +146,15 @@ NOT_SHOWN = InventoryData(shown=False)
 
 def _text(value: Any) -> str | None:
     return value.strip() or None if isinstance(value, str) else None
+
+
+def _tag(row: dict[str, Any]) -> str | None:
+    """A spool's NFC tag; not the 16-hex tag of a slot BamBuddy's Spoolman mode
+    stores on a spool that has no chip (spoolman_tracking's fallback)."""
+    tag = _text(row.get("tag_uid"))
+    if tag and row.get("data_origin") == "spoolman" and len(tag) == 16 and not row.get("tray_uuid"):
+        return None
+    return tag
 
 
 def spool_of(row: Any) -> Spool | None:
@@ -167,7 +180,7 @@ def spool_of(row: Any) -> Spool | None:
         weight_used=float(used) if is_number(used) else 0.0,
         storage_location=_text(row.get("storage_location")),
         slicer_filament=_text(row.get("slicer_filament")),
-        rfid=bool(row.get("tag_uid") or row.get("tray_uuid")),
+        rfid=bool(_tag(row) or row.get("tray_uuid")),
         slicer_filament_name=_text(row.get("slicer_filament_name")),
         bambu_chip=bool(_text(row.get("tray_uuid"))) and str(row.get("tray_uuid")).strip("0") != "",
     )
@@ -177,7 +190,7 @@ def _int(value: Any) -> int | None:
     return value if is_int(value) else None
 
 
-def inventory_of(spools: list[Any], assignments: list[Any], *, spoolman: bool = False) -> InventoryData:
+def inventory_of(spools: list[Any], assignments: list[Any], *, spoolman: bool = False, moves: bool = False) -> InventoryData:
     """The spools by id and every slot that holds one -- rows of a deleted
     spool (BamBuddy 1.2.5.7 keeps them: "spool": null) or an archived one left
     out; rows of every printer kept (a spool's place, and what a move takes).
@@ -211,7 +224,7 @@ def inventory_of(spools: list[Any], assignments: list[Any], *, spoolman: bool = 
                 _text(row.get("printer_model")),
             )
         )
-    return InventoryData(shown=True, spools=found, placed=placed, spoolman=spoolman)
+    return InventoryData(shown=True, spools=found, placed=placed, spoolman=spoolman, moves=moves)
 
 
 class BamBuddyInventoryCoordinator(DataUpdateCoordinator[InventoryData]):
@@ -254,7 +267,8 @@ class BamBuddyInventoryCoordinator(DataUpdateCoordinator[InventoryData]):
         if isinstance(spoolman, dict) and spoolman.get("enabled") is True:
             # Spoolman keeps the spools: BamBuddy keeps their slots in its Spoolman table.
             assignments, spools = await asyncio.gather(self.client.get_spoolman_assignments(), self.client.get_spoolman_spools())
-            return inventory_of(spools, assignments, spoolman=True)
+            # The key, true or false: its value is Spoolman's tag API, not BamBuddy's version.
+            return inventory_of(spools, assignments, spoolman=True, moves="native_tags" in spoolman)
         assignments, spools = await asyncio.gather(self.client.get_spool_assignments(), self.client.get_spools())
         return inventory_of(spools, assignments)
 
