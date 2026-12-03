@@ -12,7 +12,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 import aiohttp
 
-from .const import MANAGE_INVENTORY, OPTIONAL_PERMISSIONS, REQUIRED_SCOPES
+from .const import MAINTENANCE_NOTE, MANAGE_INVENTORY, OPTIONAL_PERMISSIONS, REQUIRED_SCOPES
 from .models import is_int
 
 _LOGGER = logging.getLogger(__name__)
@@ -635,8 +635,9 @@ class BamBuddyClient:
         )
 
     async def perform_maintenance(self, task_id: int) -> None:
-        """Marks a maintenance task done: its count starts over."""
-        await self._request("POST", f"/maintenance/items/{task_id}/perform", json={"notes": None})
+        """Marks a maintenance task done: its count starts over. BamBuddy keeps
+        the note with the reset, so its history says where it came from."""
+        await self._request("POST", f"/maintenance/items/{task_id}/perform", json={"notes": MAINTENANCE_NOTE})
 
     async def set_ams_backup(self, printer_id: int, enabled: bool) -> None:
         await self._command(f"/printers/{printer_id}/ams-backup", enabled=_flag(enabled))

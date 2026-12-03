@@ -490,13 +490,13 @@ async def test_bambuddys_own_unavailable_keeps_its_text(hass: HomeAssistant, aio
 
 
 async def test_marking_a_maintenance_task_done(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
-    """BamBuddy wants a body, notes or none."""
+    """BamBuddy wants a body; its note says the reset came from Home Assistant."""
     aioclient_mock.post(f"{API}/maintenance/items/17/perform", json={"id": 17, "is_due": False})
 
     assert await _client(hass).perform_maintenance(17) is None
 
     [(method, called, body, headers)] = aioclient_mock.mock_calls
-    assert (method, str(called), body) == ("POST", f"{API}/maintenance/items/17/perform", {"notes": None})
+    assert (method, str(called), body) == ("POST", f"{API}/maintenance/items/17/perform", {"notes": "Reset from Home Assistant"})
     assert headers["X-API-Key"] == API_KEY
 
 

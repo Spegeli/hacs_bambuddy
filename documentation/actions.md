@@ -282,7 +282,7 @@ What each check means: [Connection check](troubleshooting.md#connection-check).
 
 ### `bambuddy.mark_maintenance_done`
 
-Marks a task done in BamBuddy: its count starts over. It works while the printer is offline.
+Marks a task done in BamBuddy: its count starts over. BamBuddy keeps the note *Reset from Home Assistant* with it. It works while the printer is offline.
 
 - `task_id`: an `id` from the *Maintenance* sensor's `tasks`.
 

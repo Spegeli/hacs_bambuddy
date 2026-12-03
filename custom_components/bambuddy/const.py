@@ -68,6 +68,8 @@ UPDATE_INTERVAL = timedelta(hours=6)
 # BamBuddy's spool inventory: once a minute, and at once (at most once a
 # second) when BamBuddy tells of a spool or a slot's spool.
 INVENTORY_INTERVAL = timedelta(seconds=60)
+# The note BamBuddy keeps with a maintenance reset made here (its history shows it).
+MAINTENANCE_NOTE = "Reset from Home Assistant"
 INVENTORY_PUSH_COOLDOWN = 1.0
 # A check that failed is asked again sooner.
 UPDATE_RETRY_INTERVAL = timedelta(minutes=15)
