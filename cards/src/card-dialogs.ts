@@ -4,10 +4,12 @@
 // what a question parks, Close and Confirm -- stays the card's.
 import { callAction, errorText, printObjects } from "./actions";
 import { runCheck, type CheckDialog } from "./check";
-import { DRYING, type Dialog, type DryingField, type DryingSpool } from "./dialogs";
+import { DRYING, type Dialog, type DryingField, type DryingSpool, type QueueDialog } from "./dialogs";
 import { stateOf } from "./format";
+import { t } from "./i18n";
 import { AMS_2_PRO, dryingZone, slotOf, type Slot } from "./parts";
-import type { AmsRefs, Hass, HassEntityState, PrinterRefs } from "./types";
+import { deficitOf, listedJobs, missingOf } from "./queue";
+import type { ActionError, AmsRefs, Hass, HassEntityState, PrinterRefs } from "./types";
 
 /** How long "Copied" shows. */
 const COPIED_MS = 3_000;
@@ -228,5 +230,134 @@ export class DialogFlows {
     this.copiedTimer = setTimeout(() => {
       if (this.host.dialog()?.kind === "info") this.host.setDialog({ kind: "info" });
     }, COPIED_MS);
+  }
+
+  // --- BamBuddy's print queue ----------------------------------------------
+
+  /** Jobs being released or cancelled: their buttons wait. */
+  private readonly queuePending = new Set<number>();
+
+  queueBusy(id: number): boolean {
+    return this.queuePending.has(id);
+  }
+
+  /** The queue dialog as it is, or a fresh one (a release from the Status block opens it for a question). */
+  private queueDialog(): QueueDialog {
+    const dialog = this.host.dialog();
+    return dialog?.kind === "queue" ? dialog : { kind: "queue" };
+  }
+
+  /** The dialog with a change, where it is still open (an answer for a dialog closed meanwhile only clears). */
+  private queueSet(change: Partial<QueueDialog>, open = false): void {
+    const dialog = this.host.dialog();
+    if (dialog?.kind !== "queue" && !open) {
+      this.host.requestUpdate();
+      return;
+    }
+    const next: QueueDialog = { ...this.queueDialog(), ...change };
+    for (const key of Object.keys(change) as (keyof QueueDialog)[]) if (change[key] === undefined) delete next[key];
+    this.host.setDialog(next);
+  }
+
+  /** Releases a job, or prints it here. BamBuddy's filament check becomes a
+   * question in the job's row -- also from the Status block, which opens the
+   * dialog for it; `anyway` repeats the release without the check. */
+  async releaseJob(id: number, anyway = false): Promise<void> {
+    if (this.queuePending.has(id)) return;
+    const hass = this.host.hass();
+    this.queuePending.add(id);
+    this.queueSet({ asking: undefined, error: undefined, said: undefined });
+    let change: Partial<QueueDialog> = {};
+    let open = false;
+    try {
+      await callAction(hass, "bambuddy", "release_queue_job", { device_id: this.host.refs()?.deviceId, job_id: id, ...(anyway ? { ignore_filament: true } : {}) });
+      change = { said: t(hass, "queue_released") };
+    } catch (caught) {
+      const failure = (typeof caught === "object" && caught !== null ? caught : {}) as ActionError;
+      const said = failure.translation_placeholders ?? {};
+      if (failure.translation_key === "queue_filament_short") {
+        change = { asking: { job: id, what: "filament", deficit: deficitOf(said["deficit"]) } };
+        open = true;
+      } else if (failure.translation_key === "queue_filament_missing") {
+        change = { asking: { job: id, what: "missing", missing: missingOf(said["missing"]) } };
+        open = true;
+      } else {
+        change = { error: await errorText(hass, caught) };
+        open = true;
+      }
+    } finally {
+      this.queuePending.delete(id);
+    }
+    this.queueSet(change, open);
+    if (change.asking) this.host.focusAfterUpdate(".q-ask .q-back");
+    // Released: its button may go; the focus stays in the dialog, or in the Status block it was released from.
+    else if (change.said) {
+      if (this.host.dialog()?.kind === "queue") this.host.focusAfterUpdate(`dialog .q-release[data-job="${id}"]`, "dialog .btn.safe");
+      else this.host.focusAfterUpdate(`.q-next .q-release[data-job="${id}"]`, ".q-next .q-release", ".queue-open");
+    }
+  }
+
+  /** The question in a job's row before it is cancelled; undefined takes it back. */
+  askCancel(id: number | undefined): void {
+    const dialog = this.host.dialog();
+    if (dialog?.kind !== "queue") return;
+    const before = dialog.asking;
+    this.queueSet({ asking: id === undefined ? undefined : { job: id, what: "cancel" }, error: undefined });
+    if (id !== undefined) {
+      this.host.dropSent();
+      this.host.focusAfterUpdate(".q-ask .q-back");
+    } else if (before !== undefined) {
+      // Back to the button that asked: Cancel job, or the release the filament stopped.
+      const asker = before.what === "cancel" ? `.q-cancel[data-job="${before.job}"]` : `dialog .q-release[data-job="${before.job}"]`;
+      this.host.focusAfterUpdate(asker, "dialog .btn.safe");
+    }
+  }
+
+  async cancelJob(id: number): Promise<void> {
+    const hass = this.host.hass();
+    this.queuePending.add(id);
+    this.queueSet({ asking: undefined, error: undefined });
+    let change: Partial<QueueDialog> = {};
+    try {
+      await callAction(hass, "bambuddy", "cancel_queue_job", { device_id: this.host.refs()?.deviceId, job_id: id });
+    } catch (caught) {
+      change = { error: await errorText(hass, caught) };
+    } finally {
+      this.queuePending.delete(id);
+    }
+    this.queueSet(change);
+    this.host.focusAfterUpdate("dialog .btn.safe");
+  }
+
+  /** Moves a job to a place of this printer's list (1 = first); a screen reader hears where it went. */
+  /** A move under way: keys pressed meanwhile wait (the list still shows the old order). */
+  private moving = false;
+
+  async moveJob(id: number, place: number): Promise<void> {
+    if (this.moving) return;
+    this.moving = true;
+    const hass = this.host.hass();
+    const name = this.jobName(id);
+    this.queueSet({ error: undefined, said: undefined });
+    let change: Partial<QueueDialog>;
+    try {
+      await callAction(hass, "bambuddy", "move_queue_job", { device_id: this.host.refs()?.deviceId, job_id: id, position: place });
+      change = { said: t(hass, "queue_moved", { job: name, pos: place }) };
+    } catch (caught) {
+      change = { error: await errorText(hass, caught) };
+    } finally {
+      this.moving = false;
+    }
+    this.queueSet(change);
+    this.host.focusAfterUpdate(`.q-row[data-job="${id}"] .q-handle`);
+  }
+
+  dragJob(drag: { job: number; to: number } | undefined): void {
+    this.queueSet({ dragging: drag });
+  }
+
+  /** The job's name as the queue lists it (the dialog shows it so). */
+  private jobName(id: number): string {
+    return listedJobs(this.host.hass(), this.host.refs()?.queue).find((job) => job.id === id)?.name ?? `#${id}`;
   }
 }

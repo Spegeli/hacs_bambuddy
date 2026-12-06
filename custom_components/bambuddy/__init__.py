@@ -72,6 +72,8 @@ from .coordinator import (
 from .entity import instance_device_info, plug_device_info, printer_device_info, switch_off_prefix, switch_off_unique_id
 from .fan_ids import async_rename_x2d_fans
 from .inventory import BamBuddyInventoryCoordinator
+from .queue import BamBuddyQueueCoordinator
+from .queue_view import BamBuddyQueueThumbnailView
 from .key import KeyCheck, KeyGuard
 from .live import BamBuddyLive, live_settings
 from .models import NO_SERIAL, ams_key, display_model, find_printers, model_changed, stored_key, stored_printer, too_old
@@ -124,6 +126,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """The actions and the dashboard card: once per run, for every entry."""
     async_setup_services(hass)
     await async_register_card(hass)
+    # The print queue's pictures, for the card.
+    hass.http.register_view(BamBuddyQueueThumbnailView())
     return True
 
 
@@ -163,7 +167,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: BamBuddyConfigEntry) -> 
         plugs = BamBuddyPlugCoordinator(hass, entry, client, printers, await async_secret(hass))
         # BamBuddy's spool inventory: only optional permissions, so a refusal shows none.
         inventory = BamBuddyInventoryCoordinator(hass, entry, client, first)
-        await asyncio.gather(figures, plugs.async_refresh(), inventory.async_refresh())
+        # BamBuddy's print queue: the same.
+        queue = BamBuddyQueueCoordinator(hass, entry, client, first)
+        await asyncio.gather(figures, plugs.async_refresh(), inventory.async_refresh(), queue.async_refresh())
         plugs.async_built(dict(plugs.identities) if plugs.last_update_success else None)
     except BaseException:
         figures.cancel()
@@ -200,6 +206,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: BamBuddyConfigEntry) -> 
         printers,
         plugs,
         inventory,
+        queue,
         key=KeyGuard(hass, entry, client, first),
         auth_enabled=auth_enabled,
         live=BamBuddyLive(hass, entry, client),

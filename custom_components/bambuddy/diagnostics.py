@@ -14,6 +14,7 @@ from homeassistant.helpers import device_registry as dr
 from .const import CONF_API_KEY, CONF_PRINTER_NAME, CONF_URL
 from .coordinator import BamBuddyConfigEntry, BamBuddyData, BamBuddyPrinterCoordinator
 from .inventory import diagnostics as inventory_diagnostics
+from .queue import diagnostics as queue_diagnostics
 from .live import live_settings
 from .plugs import Plug
 
@@ -144,6 +145,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: BamBudd
         "plugs": {str(plug_id): _plug(runtime, plug) for plug_id, plug in (runtime.plugs.data or {}).items()},
         # BamBuddy's spool inventory, by numbers.
         "inventory": inventory_diagnostics(runtime.inventory),
+        "queue": queue_diagnostics(runtime.queue),
     }
 
 

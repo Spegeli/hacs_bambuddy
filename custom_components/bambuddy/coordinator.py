@@ -74,6 +74,7 @@ from .timers import async_call_later_until_stop
 if TYPE_CHECKING:
     from .auto_off import AutoOff
     from .inventory import BamBuddyInventoryCoordinator
+    from .queue import BamBuddyQueueCoordinator
     from .key import KeyGuard
     from .live import BamBuddyLive
     from .plug_coordinator import BamBuddyPlugCoordinator
@@ -383,6 +384,11 @@ class BamBuddyPrinterCoordinator(DataUpdateCoordinator[PrinterData]):
             raise self._replaced_error()
         if self.data is not None and self.data.state in JOB_STATES and status.get("state") not in JOB_STATES:
             self._maintenance_due = True
+        if self.data is not None and (self.data.state in JOB_STATES) != (status.get("state") in JOB_STATES):
+            # A job started or ended: the queue changed, also without BamBuddy's live connection.
+            runtime = getattr(self.config_entry, "runtime_data", None)
+            if runtime is not None:
+                runtime.queue.async_pushed()
         if commands != self._commands and self.data is not None:
             # From before the command: the read soon after it tells.
             return self.data
@@ -612,6 +618,8 @@ class BamBuddyPrinterCoordinator(DataUpdateCoordinator[PrinterData]):
         self.info = {
             **self.info,
             "ip_address": info.get("ip_address"),
+            # The queue shows a model job for a location only there.
+            "location": info.get("location"),
             **({"model": model} if model else {}),
             # Renamed in BamBuddy: the status says so at once, the name follows.
             **({"name": name} if name else {}),
@@ -954,6 +962,8 @@ class BamBuddyData:
     plugs: BamBuddyPlugCoordinator
     # BamBuddy's spool inventory: which spool sits in which slot.
     inventory: BamBuddyInventoryCoordinator
+    # BamBuddy's print queue: the waiting jobs of every printer.
+    queue: BamBuddyQueueCoordinator
     key: KeyGuard
     # BamBuddy's authentication on or off (None: it did not say), for the diagnostics.
     auth_enabled: bool | None

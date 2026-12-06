@@ -65,7 +65,7 @@ export const keyPress = (element: Element, key = "Tab"): boolean => element.disp
 export async function cardFor<Name extends keyof typeof PRINTERS>(
   name: Name,
   options: { config?: Record<string, unknown>; devices?: FakeDevice[]; printer?: Name extends "offline" ? never : Partial<PrinterSpec> } & Partial<
-    Pick<FakeHassOptions, "language" | "admin" | "callService">
+    Pick<FakeHassOptions, "language" | "admin" | "callService" | "fetchWithAuth">
   > = {},
 ): Promise<{ card: FakeCard; hass: FakeHass }> {
   const [devices, printer] = PRINTERS[name];

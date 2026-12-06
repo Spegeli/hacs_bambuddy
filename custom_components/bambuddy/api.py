@@ -12,7 +12,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 import aiohttp
 
-from .const import MAINTENANCE_NOTE, MANAGE_INVENTORY, OPTIONAL_PERMISSIONS, REQUIRED_SCOPES
+from .const import MAINTENANCE_NOTE, MANAGE_INVENTORY, MANAGE_QUEUE, OPTIONAL_PERMISSIONS, REQUIRED_SCOPES
 from .models import is_int
 
 _LOGGER = logging.getLogger(__name__)
@@ -101,11 +101,13 @@ class BamBuddyApiError(BamBuddyError):
     `path`: the request ("GET /printers/3/status"), never its query -- the
     camera token travels there."""
 
-    def __init__(self, status: int, detail: str, path: str = "") -> None:
+    def __init__(self, status: int, detail: str, path: str = "", data: Any = None) -> None:
         super().__init__(detail)
         self.status = status
         self.detail = detail
         self.path = path
+        # BamBuddy's detail itself where it is no text (the queue's 409s: a code and its list).
+        self.data = data
 
 
 class BamBuddyAuthError(BamBuddyApiError):
@@ -145,6 +147,11 @@ class KeyScopes(dict[str, bool]):
         return MANAGE_INVENTORY in self.optional
 
     @property
+    def can_manage_queue(self) -> bool:
+        """Manage Queue: jobs of BamBuddy's print queue may be released, pinned, moved and cancelled."""
+        return MANAGE_QUEUE in self.optional
+
+    @property
     def missing(self) -> list[str]:
         return [scope for scope in REQUIRED_SCOPES if not self.get(scope)]
 
@@ -161,19 +168,20 @@ _ERRORS: dict[int, type[BamBuddyApiError]] = {
 }
 
 
-async def _detail(response: aiohttp.ClientResponse) -> str:
+async def _detail(response: aiohttp.ClientResponse) -> tuple[str, Any]:
     """BamBuddy's error text: FastAPI's {"detail": ...}, a list of
-    validation errors joined, else the status."""
+    validation errors joined, else the status -- and the detail itself
+    where it is a dict (its message, else its code, as the text)."""
     try:
         body = await response.json(content_type=None)
     except ValueError:
-        return f"HTTP {response.status}"
+        return f"HTTP {response.status}", None
     detail = body.get("detail") if isinstance(body, dict) else None
     if isinstance(detail, list):
-        return "; ".join(str(item.get("msg", item)) if isinstance(item, dict) else str(item) for item in detail)
+        return "; ".join(str(item.get("msg", item)) if isinstance(item, dict) else str(item) for item in detail), None
     if isinstance(detail, dict):
-        return str(detail.get("message", detail))
-    return str(detail) if detail else f"HTTP {response.status}"
+        return str(detail.get("message") or detail.get("code") or detail), detail
+    return (str(detail) if detail else f"HTTP {response.status}"), None
 
 
 def _flag(value: bool) -> str:
@@ -209,6 +217,7 @@ class BamBuddyClient:
         json: Any = None,
         key: bool = True,
         raw: bool = False,
+        typed: bool = False,
         timeout: aiohttp.ClientTimeout = _TIMEOUT,
     ) -> Any:
         """One request; the path is logged, never the query: the camera
@@ -229,7 +238,7 @@ class BamBuddyClient:
             ) as response:
                 _LOGGER.debug("%s %s: HTTP %s", method, path, response.status)
                 if response.status >= 400:
-                    detail = await _detail(response)
+                    detail, data = await _detail(response)
                     # A proxy in front of a BamBuddy that does not answer (it
                     # restarts): the proxy's page, no text of BamBuddy's -- a
                     # 404 too (Traefik: "404 page not found"); BamBuddy's own
@@ -237,9 +246,11 @@ class BamBuddyClient:
                     if response.status in (*GATEWAY_STATUSES, 404) and detail == f"HTTP {response.status}":
                         raise BamBuddyConnectionError(f"{method} {path}: HTTP {response.status}")
                     error = _ERRORS.get(response.status, BamBuddyApiError)
-                    raise error(response.status, detail, f"{method} {path}")
+                    raise error(response.status, detail, f"{method} {path}", data)
                 if raw:
                     return await response.read()
+                if typed:
+                    return await response.read(), response.content_type
                 try:
                     return await response.json(content_type=None)
                 except ValueError as err:
@@ -403,6 +414,41 @@ class BamBuddyClient:
         """The current job's cover, with the key."""
         cover: bytes = await self._request("GET", f"/printers/{printer_id}/cover", raw=True, timeout=_COVER_TIMEOUT)
         return cover
+
+    # Print queue
+
+    async def get_queue(self) -> list[dict[str, Any]]:
+        """Every pending job, unassigned and model jobs included. BamBuddy
+        opens each job's file for the answer: as patient as the system read."""
+        answer = await self._request("GET", "/queue/", params={"status": "pending"}, timeout=_SYSTEM_TIMEOUT)
+        if not isinstance(answer, list):
+            raise BamBuddyApiError(200, "Unexpected answer")
+        return answer
+
+    async def get_queue_thumbnail(self, path: str) -> tuple[bytes, str] | None:
+        """A job's picture ("archives/12/thumbnail", "library/files/3/thumbnail"),
+        with the key in its header; none where BamBuddy has none."""
+        try:
+            picture: tuple[bytes, str] = await self._request("GET", f"/{path}", typed=True, timeout=_COVER_TIMEOUT)
+        except BamBuddyNotFoundError:
+            return None
+        return picture
+
+    async def start_queue_item(self, job_id: int, *, skip_filament_check: bool = False) -> None:
+        """Release a job: BamBuddy clears its wait for a release (and a short
+        filament's flag) and starts it once its printer is free."""
+        await self._request("POST", f"/queue/{job_id}/start", params={"skip_filament_check": _flag(skip_filament_check)})
+
+    async def update_queue_item(self, job_id: int, changes: dict[str, Any]) -> None:
+        await self._request("PATCH", f"/queue/{job_id}", json=changes)
+
+    async def cancel_queue_item(self, job_id: int) -> None:
+        """Cancel a waiting job: it goes to BamBuddy's history."""
+        await self._request("POST", f"/queue/{job_id}/cancel")
+
+    async def reorder_queue(self, items: list[tuple[int, int]]) -> None:
+        """New positions (job id, position); BamBuddy writes them as given."""
+        await self._request("POST", "/queue/reorder", json={"items": [{"id": job, "position": place} for job, place in items]})
 
     # Camera
 

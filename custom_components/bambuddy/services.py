@@ -35,6 +35,7 @@ from .api import (
 from .const import CONF_PRINTER_NAME, CONF_PRINTERS, DOMAIN, K_PROFILES_KEEP, K_PROFILES_NO_ANSWER
 from .coordinator import BamBuddyConfigEntry, BamBuddyPrinterCoordinator, printer_identifier
 from .entity import async_run_command, command_error, connection_error, refuse
+from .queue_actions import async_cancel, async_move, async_release, queue_view
 from .inventory import BamBuddyInventoryCoordinator, InventoryData, Placed, Spool, external_counts, place_json, spool_fit, spool_type
 from .models import (
     AMS_HT_FIRST_ID,
@@ -87,6 +88,9 @@ ATTR_OBJECTS = "objects"
 ATTR_FILAMENT = "filament"
 ATTR_COLOR = "color"
 ATTR_TASK_ID = "task_id"
+ATTR_JOB_ID = "job_id"
+ATTR_POSITION = "position"
+ATTR_IGNORE_FILAMENT = "ignore_filament"
 ATTR_CODE = "code"
 ATTR_K_PROFILE = "k_profile"
 ATTR_ACTION = "action"
@@ -124,6 +128,11 @@ def _whole(value: Any) -> int:
 
 
 _DEVICE = {vol.Required(ATTR_DEVICE_ID): cv.string}
+_RELEASE_QUEUE_JOB: dict[Any, Any] = {
+    **_DEVICE,
+    vol.Required(ATTR_JOB_ID): vol.All(_whole, vol.Range(min=1)),
+    vol.Optional(ATTR_IGNORE_FILAMENT, default=False): cv.boolean,
+}
 SCHEMAS: dict[str, vol.Schema | vol.All] = {
     "move_axis": vol.Schema({**_DEVICE, vol.Required(ATTR_AXIS): vol.In(["x", "y", "z"]), vol.Required(ATTR_DISTANCE): _distance(200)}),
     "home_axes": vol.Schema(_DEVICE),
@@ -170,6 +179,17 @@ SCHEMAS: dict[str, vol.Schema | vol.All] = {
     ),
     "unassign_spool": vol.Schema({vol.Required(ATTR_ENTITY_ID): cv.entity_id}),
     "get_spools": vol.Schema({vol.Required(ATTR_ENTITY_ID): cv.entity_id}),
+    # BamBuddy's print queue: a printer and one of its jobs.
+    "get_queue": vol.Schema(_DEVICE),
+    "release_queue_job": vol.Schema(_RELEASE_QUEUE_JOB),
+    "cancel_queue_job": vol.Schema({**_DEVICE, vol.Required(ATTR_JOB_ID): vol.All(_whole, vol.Range(min=1))}),
+    "move_queue_job": vol.Schema(
+        {
+            **_DEVICE,
+            vol.Required(ATTR_JOB_ID): vol.All(_whole, vol.Range(min=1)),
+            vol.Required(ATTR_POSITION): vol.All(_whole, vol.Range(min=1)),
+        }
+    ),
 }
 
 
@@ -1218,6 +1238,25 @@ async def _answer_hms(hass: HomeAssistant, call: ServiceCall) -> None:
     await async_run_command(coordinator, answer)
 
 
+async def _get_queue(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
+    """The printer's waiting jobs; Read Status suffices."""
+    return queue_view(_printer(hass, call.data[ATTR_DEVICE_ID]))
+
+
+async def _release_queue_job(hass: HomeAssistant, call: ServiceCall) -> None:
+    await async_release(
+        _printer(hass, call.data[ATTR_DEVICE_ID]), call.data[ATTR_JOB_ID], ignore_filament=call.data[ATTR_IGNORE_FILAMENT]
+    )
+
+
+async def _cancel_queue_job(hass: HomeAssistant, call: ServiceCall) -> None:
+    await async_cancel(_printer(hass, call.data[ATTR_DEVICE_ID]), call.data[ATTR_JOB_ID])
+
+
+async def _move_queue_job(hass: HomeAssistant, call: ServiceCall) -> None:
+    await async_move(_printer(hass, call.data[ATTR_DEVICE_ID]), call.data[ATTR_JOB_ID], call.data[ATTR_POSITION])
+
+
 _HANDLERS: dict[str, Callable[[HomeAssistant, ServiceCall], Coroutine[Any, Any, ServiceResponse]]] = {
     "move_axis": _move_axis,
     "home_axes": _home_axes,
@@ -1239,9 +1278,13 @@ _HANDLERS: dict[str, Callable[[HomeAssistant, ServiceCall], Coroutine[Any, Any, 
     "assign_spool": _assign_spool,
     "unassign_spool": _unassign_spool,
     "get_spools": _get_spools,
+    "get_queue": _get_queue,
+    "release_queue_job": _release_queue_job,
+    "cancel_queue_job": _cancel_queue_job,
+    "move_queue_job": _move_queue_job,
 }
 # The actions that answer (and only answer).
-_RESPONSES = {"get_print_objects", "run_diagnostic", "get_k_profiles", "get_filaments", "get_spools"}
+_RESPONSES = {"get_print_objects", "run_diagnostic", "get_k_profiles", "get_filaments", "get_spools", "get_queue"}
 
 
 @callback

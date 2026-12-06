@@ -41,6 +41,7 @@ import { dryingZone, dryingZoneSlots, zoneReadings,
   offlineText,
   printerTitle,
   radioKeys,
+  plateToClear,
   radioLeave,
   radioStop,
   resumeButton,
@@ -61,6 +62,7 @@ import { dryingZone, dryingZoneSlots, zoneReadings,
 import { chamberActivity } from "./heating";
 import { offlinePower, powerSection } from "./power";
 import type { FanKey, Heater, StatusBlock } from "./types";
+import { queueBlock } from "./queue";
 import { hasTools, spoolPlace, toolsBlock } from "./tools";
 
 /** The plate to clear before BamBuddy starts the next queued print; the
@@ -69,8 +71,7 @@ import { hasTools, spoolPlace, toolsBlock } from "./tools";
  * Assistant has no button for it. */
 function plateCallout(ctx: CardContext): TemplateResult | typeof nothing {
   const { hass, refs } = ctx;
-  // Not while a job runs: BamBuddy may not have reset its flag yet.
-  if (stateOf(hass, refs.plateClearNeeded)?.state !== "on" || BUSY.has(ctx.status)) return nothing;
+  if (!plateToClear(ctx)) return nothing;
   if (!refs.plateCleared) return callout(t(hass, "plate_text_bambuddy"));
   if (!ctx.canControl) return callout(t(hass, "plate_text_read"));
   return callout(
@@ -558,6 +559,8 @@ function controls(ctx: CardContext): TemplateResult | typeof nothing {
 function block(ctx: CardContext, name: StatusBlock): TemplateResult | typeof nothing {
   if (name === "controls") return html`${developerHint(ctx)}${controls(ctx)}`;
   if (name === "power") return ctx.unreachable ? nothing : powerSection(ctx);
+  // BamBuddy keeps the queue: also while the printer is off.
+  if (name === "queue") return queueBlock(ctx);
   if (!ctx.online) return nothing;
   switch (name) {
     case "temperatures":
@@ -581,7 +584,7 @@ function block(ctx: CardContext, name: StatusBlock): TemplateResult | typeof not
  * offline), the controls and the speed while a job is on the printer, the
  * others while it is online. */
 const sectionShowsNow = (ctx: CardContext, name: StatusBlock): boolean =>
-  name === "power" ? block(ctx, name) !== nothing : ctx.online && (name === "controls" || name === "speed" ? ctx.busy : name === "tools" ? hasTools(ctx) : true);
+  name === "power" || name === "queue" ? block(ctx, name) !== nothing : ctx.online && (name === "controls" || name === "speed" ? ctx.busy : name === "tools" ? hasTools(ctx) : true);
 
 /** The sections in the card editor's preview: each as it is, or -- with
  * nothing to show now -- as an example of it during a print; none of a

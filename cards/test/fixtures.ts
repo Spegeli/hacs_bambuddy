@@ -111,6 +111,8 @@ export interface FakeHassOptions {
   /** Answers an action call; resolves when left out -- get_filaments with
    * the fixtures' offer where it answers nothing. */
   callService?: (call: ServiceCall) => Promise<unknown>;
+  /** Home Assistant's fetch with the user's sign-in; none when left out. */
+  fetchWithAuth?: (path: string) => Promise<Response>;
 }
 
 export type FakeHass = Hass & {
@@ -238,6 +240,7 @@ export function makeHass(options: FakeHassOptions = {}): FakeHass {
       localize,
       loadBackendTranslation,
       callService,
+      ...(options.fetchWithAuth ? { fetchWithAuth: options.fetchWithAuth } : {}),
       calls,
       withState(entityId, state, attributes) {
         const previous = current[entityId];
@@ -389,6 +392,8 @@ export interface PrinterSpec {
   storageUsb?: boolean;
   /** The maintenance sensor; none when left out. */
   maintenance?: MaintenanceSpec | "unavailable";
+  /** The print queue's sensor: its jobs as the integration lists them; none when left out. */
+  queue?: { jobs: Record<string, unknown>[]; canManage?: boolean } | "unavailable";
   /** The airduct mode select's state, with control; none when left out. */
   airduct?: string;
   /** The AMS filament backup switch, with control: on (when left out), off, unknown, or none. */
@@ -530,6 +535,20 @@ export function printerDevice(spec: PrinterSpec): FakeDevice {
               due_count: maintenance.tasks.filter((task) => task.due).length,
               due_soon_count: maintenance.tasks.filter((task) => task.due_soon).length,
             },
+          },
+    );
+  }
+  if (spec.queue !== undefined) {
+    // Available while the printer is offline: BamBuddy keeps the queue.
+    const queue = spec.queue;
+    entities.push(
+      queue === "unavailable"
+        ? { entityId: `sensor.${p}_queue`, key: "queue", state: "unavailable" }
+        : {
+            entityId: `sensor.${p}_queue`,
+            key: "queue",
+            state: String(queue.jobs.length),
+            attributes: { jobs: queue.jobs, next_job: queue.jobs[0] ?? null, can_manage: queue.canManage ?? true },
           },
     );
   }

@@ -748,6 +748,172 @@ export const cardStyles = css`
     line-height: 16px;
     color: var(--bb-muted);
   }
+  /* BamBuddy's print queue: the Status block "Up next" and the dialog's list. */
+  .queue {
+    display: grid;
+    gap: 8px;
+  }
+  .queue-head,
+  .queue-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 12px;
+  }
+  /* "+ 6 more (2 wait for release)": beside Open queue, it wraps before its
+     bracket where the room is short; on a card too narrow for both, the
+     button goes below, on the right. */
+  .queue-more {
+    flex: 1 1 10em;
+    min-width: 0;
+  }
+  .queue-held {
+    white-space: nowrap;
+  }
+  .queue-open {
+    margin-left: auto;
+  }
+  .queue-count,
+  .queue-more {
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--bb-muted);
+  }
+  .q-next,
+  .q-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+  }
+  .q-next {
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--bb-tint);
+  }
+  .q-pic {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border-radius: 8px;
+    object-fit: cover;
+    background: var(--bb-tint-2);
+  }
+  .q-pic.none {
+    display: grid;
+    place-items: center;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--bb-muted);
+  }
+  .q-text {
+    flex: 1 1 150px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .q-name {
+    font-size: 14px;
+    line-height: 20px;
+    overflow-wrap: anywhere;
+  }
+  .q-facts,
+  .q-note {
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--bb-muted);
+  }
+  .q-dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-right: 6px;
+    border-radius: 50%;
+    vertical-align: -1px;
+    box-shadow: 0 0 0 1px var(--bb-line);
+  }
+  .q-wait {
+    font-size: 12px;
+    line-height: 16px;
+    color: color-mix(in srgb, var(--bb-info) 70%, var(--bb-text));
+  }
+  .q-wait.tone-warn {
+    color: color-mix(in srgb, var(--bb-warn) 70%, var(--bb-text));
+  }
+  .q-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .q-row {
+    display: grid;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--bb-tint);
+  }
+  .q-row.dragging {
+    box-shadow: 0 0 0 2px var(--bb-info);
+  }
+  .q-handle {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 44px;
+    margin-left: -6px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--bb-muted);
+    cursor: grab;
+    touch-action: none;
+  }
+  .q-handle:focus-visible {
+    outline: 2px solid var(--bb-info);
+  }
+  .q-actions,
+  .q-ask-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+  /* A line sets the question apart from the job's own lines above it. */
+  .q-ask {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    border-top: 1px solid var(--bb-line);
+    padding-top: 8px;
+    font-size: 13px;
+    line-height: 18px;
+  }
+  .q-ask > span:first-child {
+    flex: 1 1 100%;
+  }
+  /* The filament question's lines: one text for a screen reader, each on its own line. */
+  .q-ask-text {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .q-ask-actions {
+    margin-left: auto;
+  }
+  .q-foot {
+    margin: 0;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--bb-muted);
+  }
   /* The connection check: running, then the verdict, the problems, and
      folded what passed and what was not checked. */
   .check-running {

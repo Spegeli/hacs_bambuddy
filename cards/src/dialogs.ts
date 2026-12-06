@@ -16,6 +16,7 @@ import { assignmentEndsWarning, inventoryButtons, inventoryCard, inventoryConten
 import { autoOffContent, powerContent } from "./power";
 import { firmwareContent, hmsContent, infoContent, storageContent } from "./printer-dialogs";
 import { maintenanceContent, type MaintenanceActions, type MaintenanceDialog } from "./maintenance";
+import { queueContent, type QueueActions, type QueueDialog } from "./queue";
 import { icon } from "./icons";
 import { t, type TextKey } from "./i18n";
 import { dialogError, dialogNote, slotOf, stepControl, warnings, type CardContext, type Confirmation } from "./parts";
@@ -81,16 +82,17 @@ export type StateDialog =
   | { kind: "camera" }
   | { kind: "tool"; number: number }
   | InfoDialog
-  | MaintenanceDialog;
+  | MaintenanceDialog
+  | QueueDialog;
 
 export type Dialog = ({ kind: "confirm" } & Confirmation) | DryingDialog | SkipDialog | FilamentDialog | StateDialog | CheckDialog;
 
-export type { CheckDialog, MaintenanceDialog };
+export type { CheckDialog, MaintenanceDialog, QueueDialog };
 
 /** What the dialogs call: the card's own (card.ts, card-dialogs.ts), then
  * the slot dialog's (filament-session.ts), then the label scan's (scan-session.ts); the
  * maintenance and check dialogs' own members come with their types. */
-export interface DialogActions extends MaintenanceActions, CheckActions {
+export interface DialogActions extends MaintenanceActions, CheckActions, QueueActions {
   // The card's.
   close: () => void;
   confirm: () => void;
@@ -303,6 +305,7 @@ function buttons(ctx: CardContext, dialog: Dialog): DialogButtons {
     case "info":
     case "storage":
     case "maintenance":
+    case "queue":
     case "power":
     case "auto_off":
     case "camera":
@@ -351,6 +354,8 @@ function content(ctx: CardContext, dialog: Dialog, actions: DialogActions): Temp
       return toolContent(ctx, dialog.number);
     case "maintenance":
       return maintenanceContent(ctx, dialog, actions);
+    case "queue":
+      return queueContent(ctx, dialog, actions);
     case "check":
       return checkContent(ctx, dialog, actions, actions.now());
   }

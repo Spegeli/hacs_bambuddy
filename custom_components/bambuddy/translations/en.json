@@ -335,6 +335,9 @@
       },
       "auto_off_skip": {
         "name": "Don't turn off this time"
+      },
+      "release_next_job": {
+        "name": "Release next job"
       }
     },
     "camera": {
@@ -823,6 +826,20 @@
       },
       "plug_energy_total": {
         "name": "Energy total"
+      },
+      "queue": {
+        "name": "Queue",
+        "state_attributes": {
+          "jobs": {
+            "name": "Jobs"
+          },
+          "next_job": {
+            "name": "Next job"
+          },
+          "can_manage": {
+            "name": "May manage"
+          }
+        }
       }
     },
     "switch": {
@@ -1136,6 +1153,45 @@
     },
     "spool_unplaced": {
       "message": "Spool {spool} was taken out of its previous slot but not assigned again. It is now in no slot."
+    },
+    "queue_no_permission": {
+      "message": "Your BamBuddy API key lacks the permission “Manage Queue”. Create a new key with it in BamBuddy and enter it in Home Assistant."
+    },
+    "queue_owner_lacks": {
+      "message": "The owner of your BamBuddy API key may not change every job in the queue. An admin can grant it in BamBuddy."
+    },
+    "queue_not_own": {
+      "message": "BamBuddy lets this key change only its own jobs; this one belongs to someone else."
+    },
+    "queue_awaiting_review": {
+      "message": "This job needs a review in BamBuddy first."
+    },
+    "queue_job_gone": {
+      "message": "This job is no longer in {printer}'s queue."
+    },
+    "queue_job_not_waiting": {
+      "message": "This job is no longer waiting: BamBuddy has started or finished it already."
+    },
+    "queue_nothing_to_release": {
+      "message": "No job in {printer}'s queue is waiting to be released."
+    },
+    "queue_wrong_model": {
+      "message": "This job's file was sliced for {model}: {printer} cannot print it."
+    },
+    "queue_dispatching": {
+      "message": "BamBuddy is starting this job right now."
+    },
+    "queue_printer_limited": {
+      "message": "This API key may use only certain printers: it cannot print a job meant for any printer of a model."
+    },
+    "queue_filament_short": {
+      "message": "Not enough filament for this job: {slots}."
+    },
+    "queue_filament_missing": {
+      "message": "Loaded in no slot: {materials}."
+    },
+    "queue_refused": {
+      "message": "BamBuddy refused: {error}"
     }
   },
   "issues": {
@@ -1431,6 +1487,66 @@
         "entity_id": {
           "name": "Slot",
           "description": "The sensor of the AMS slot or of the external spool."
+        }
+      }
+    },
+    "get_queue": {
+      "name": "Get queue",
+      "description": "The jobs waiting in BamBuddy's print queue for the printer, in BamBuddy's order: pinned to it, for any printer of its model, or without a printer where the file fits.",
+      "fields": {
+        "device_id": {
+          "name": "Printer",
+          "description": "The printer whose queue to read."
+        }
+      }
+    },
+    "release_queue_job": {
+      "name": "Release a job",
+      "description": "Releases a job of BamBuddy's print queue; a job for any printer of a model, or without a printer, is printed on this printer. BamBuddy starts it as soon as the printer is free. Needs an API key with Manage Queue.",
+      "fields": {
+        "device_id": {
+          "name": "Printer",
+          "description": "The printer the job is released for."
+        },
+        "job_id": {
+          "name": "Job",
+          "description": "The job's ID: the field id of a job in the attribute Jobs of the printer's Queue sensor."
+        },
+        "ignore_filament": {
+          "name": "Ignore filament",
+          "description": "Releases the job even when BamBuddy finds too little filament or a filament not loaded."
+        }
+      }
+    },
+    "cancel_queue_job": {
+      "name": "Cancel a job",
+      "description": "Cancels a waiting job of BamBuddy's print queue: it stays in BamBuddy's history. Needs an API key with Manage Queue.",
+      "fields": {
+        "device_id": {
+          "name": "Printer",
+          "description": "The printer whose queue holds the job."
+        },
+        "job_id": {
+          "name": "Job",
+          "description": "The job's ID: the field id of a job in the attribute Jobs of the printer's Queue sensor."
+        }
+      }
+    },
+    "move_queue_job": {
+      "name": "Move a job",
+      "description": "Moves a job within the printer's queue; other printers' jobs keep their places. Needs an API key with Manage Queue.",
+      "fields": {
+        "device_id": {
+          "name": "Printer",
+          "description": "The printer whose queue holds the job."
+        },
+        "job_id": {
+          "name": "Job",
+          "description": "The job's ID: the field id of a job in the attribute Jobs of the printer's Queue sensor."
+        },
+        "position": {
+          "name": "Place",
+          "description": "The job's new place in the printer's queue: 1 is first."
         }
       }
     }

@@ -21,6 +21,7 @@ from custom_components.bambuddy.api import (
     BamBuddyNotFoundError,
     BamBuddyPermissionError,
     AddressWithLoginError,
+    KeyScopes,
     normalise_url,
 )
 
@@ -866,3 +867,84 @@ async def test_a_handshake_that_hangs_gives_up() -> None:
     """aiohttp's own limit for the upgrade is the session's five minutes."""
     with patch("custom_components.bambuddy.api._WS_HANDSHAKE_TIMEOUT", 0.01), pytest.raises(BamBuddyConnectionError):
         await _socket_client(AsyncMock(side_effect=never_answers)).open_socket("abc")
+
+
+async def test_a_dict_detail_is_kept_as_data(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    """BamBuddy's 409 for a short filament carries a dict: kept whole beside the text."""
+    deficit = [{"slot_id": 1, "ams_id": 0, "tray_id": 1, "filament_type": "PLA", "required_grams": 48.0, "remaining_grams": 20.0}]
+    aioclient_mock.post(
+        f"{API}/queue/5/start", status=409, json={"detail": {"code": "insufficient_filament", "deficit": deficit}}
+    )
+
+    with pytest.raises(BamBuddyApiError) as caught:
+        await _client(hass).start_queue_item(5)
+
+    assert caught.value.status == 409
+    assert caught.value.data == {"code": "insufficient_filament", "deficit": deficit}
+    assert caught.value.detail == "insufficient_filament"
+
+
+async def test_a_text_detail_has_no_data(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    aioclient_mock.post(f"{API}/queue/5/cancel", status=400, json={"detail": "Cannot cancel item with status 'printing'"})
+
+    with pytest.raises(BamBuddyApiError) as caught:
+        await _client(hass).cancel_queue_item(5)
+
+    assert caught.value.data is None
+    assert caught.value.detail == "Cannot cancel item with status 'printing'"
+
+
+async def test_the_queue_is_read_pending(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    aioclient_mock.get(f"{API}/queue/", json=[{"id": 1}])
+
+    assert await _client(hass).get_queue() == [{"id": 1}]
+    [(method, called, _, _)] = aioclient_mock.mock_calls
+    assert (method, str(called)) == ("GET", f"{API}/queue/?status=pending")
+
+
+@pytest.mark.parametrize(
+    ("call", "args", "kwargs", "method", "path", "body"),
+    [
+        ("start_queue_item", (5,), {}, "POST", "/queue/5/start?skip_filament_check=false", None),
+        ("start_queue_item", (5,), {"skip_filament_check": True}, "POST", "/queue/5/start?skip_filament_check=true", None),
+        ("cancel_queue_item", (7,), {}, "POST", "/queue/7/cancel", None),
+        ("update_queue_item", (4, {"printer_id": 3, "target_model": None}), {}, "PATCH", "/queue/4",
+         {"printer_id": 3, "target_model": None}),
+        ("reorder_queue", ([(5, 3), (7, 4)],), {}, "POST", "/queue/reorder",
+         {"items": [{"id": 5, "position": 3}, {"id": 7, "position": 4}]}),
+    ],
+)
+async def test_the_queue_writes(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    call: str,
+    args: tuple[Any, ...],
+    kwargs: dict[str, Any],
+    method: str,
+    path: str,
+    body: Any,
+) -> None:
+    """Each write as BamBuddy's routes take it."""
+    getattr(aioclient_mock, method.lower())(f"{API}{path.split('?')[0]}", json={})
+
+    assert await getattr(_client(hass), call)(*args, **kwargs) is None
+    [(sent, called, data, _)] = aioclient_mock.mock_calls
+    assert (sent, str(called)) == (method, f"{API}{path}")
+    assert data == body
+
+
+async def test_a_queue_picture_comes_with_its_type(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    aioclient_mock.get(f"{API}/archives/12/thumbnail", content=b"\x89PNG", headers={"Content-Type": "image/png"})
+
+    assert await _client(hass).get_queue_thumbnail("archives/12/thumbnail") == (b"\x89PNG", "image/png")
+
+
+async def test_a_missing_queue_picture_is_none(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    aioclient_mock.get(f"{API}/library/files/3/thumbnail", status=404, json={"detail": "Thumbnail not found"})
+
+    assert await _client(hass).get_queue_thumbnail("library/files/3/thumbnail") is None
+
+
+def test_manage_queue_is_an_optional_permission() -> None:
+    assert KeyScopes({}, frozenset({"queue:update_all"})).can_manage_queue is True
+    assert KeyScopes({}, frozenset({"queue:read_all"})).can_manage_queue is False

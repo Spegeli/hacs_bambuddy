@@ -250,6 +250,13 @@ def bambuddy_api() -> Iterator[SimpleNamespace]:
         "get_spoolman_spools": AsyncMock(return_value=[]),
         "get_spoolman_assignments": AsyncMock(return_value=[]),
         "assign_spool": AsyncMock(return_value={}),
+        # BamBuddy's print queue: empty unless a test fills it.
+        "get_queue": AsyncMock(return_value=[]),
+        "get_queue_thumbnail": AsyncMock(return_value=None),
+        "start_queue_item": AsyncMock(return_value=None),
+        "update_queue_item": AsyncMock(return_value=None),
+        "cancel_queue_item": AsyncMock(return_value=None),
+        "reorder_queue": AsyncMock(return_value=None),
         "get_plug_status": AsyncMock(side_effect=lambda plug_id, patient=True: copy.deepcopy(plug_statuses[str(plug_id)])),
         **{name: AsyncMock(return_value=None) for name in CONTROLS},
     }

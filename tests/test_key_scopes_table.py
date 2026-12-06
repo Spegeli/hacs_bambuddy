@@ -64,6 +64,13 @@ OPTIONAL = {
     "get_spoolman_assignments": "inventory:read",
     "assign_spool": "inventory:update",
     "unassign_spool": "inventory:update",
+    # The print queue: read where the key's owner may read every job, changed with Manage Queue.
+    "get_queue": "queue:read_all",
+    "get_queue_thumbnail": "archives:read_all",
+    "start_queue_item": "queue:update_all",
+    "update_queue_item": "queue:update_all",
+    "cancel_queue_item": "queue:update_all",
+    "reorder_queue": "queue:update_all",
 }
 
 

@@ -335,6 +335,9 @@
       },
       "auto_off_skip": {
         "name": "Diesmal nicht ausschalten"
+      },
+      "release_next_job": {
+        "name": "Nächsten Auftrag freigeben"
       }
     },
     "camera": {
@@ -823,6 +826,20 @@
       },
       "plug_energy_total": {
         "name": "Energie gesamt"
+      },
+      "queue": {
+        "name": "Warteschlange",
+        "state_attributes": {
+          "jobs": {
+            "name": "Aufträge"
+          },
+          "next_job": {
+            "name": "Nächster Auftrag"
+          },
+          "can_manage": {
+            "name": "Darf verwalten"
+          }
+        }
       }
     },
     "switch": {
@@ -1136,6 +1153,45 @@
     },
     "spool_unplaced": {
       "message": "Die Spule {spool} wurde aus ihrem bisherigen Fach genommen, aber nicht neu zugewiesen. Sie steckt jetzt in keinem Fach."
+    },
+    "queue_no_permission": {
+      "message": "Deinem BamBuddy-API-Schlüssel fehlt das Recht „Warteschlange verwalten“. Erstelle in BamBuddy einen neuen Schlüssel mit diesem Recht und trage ihn in Home Assistant ein."
+    },
+    "queue_owner_lacks": {
+      "message": "Der Besitzer deines BamBuddy-API-Schlüssels darf nicht alle Aufträge der Warteschlange ändern. Ein Admin kann ihm das Recht in BamBuddy geben."
+    },
+    "queue_not_own": {
+      "message": "BamBuddy lässt diesen Schlüssel nur eigene Aufträge ändern; dieser gehört jemand anderem."
+    },
+    "queue_awaiting_review": {
+      "message": "Dieser Auftrag muss erst in BamBuddy geprüft werden."
+    },
+    "queue_job_gone": {
+      "message": "Dieser Auftrag ist nicht mehr in der Warteschlange von {printer}."
+    },
+    "queue_job_not_waiting": {
+      "message": "Dieser Auftrag wartet nicht mehr: BamBuddy hat ihn schon gestartet oder beendet."
+    },
+    "queue_nothing_to_release": {
+      "message": "In der Warteschlange von {printer} wartet kein Auftrag auf Freigabe."
+    },
+    "queue_wrong_model": {
+      "message": "Die Datei dieses Auftrags ist für {model} geslict: {printer} kann sie nicht drucken."
+    },
+    "queue_dispatching": {
+      "message": "BamBuddy startet diesen Auftrag gerade."
+    },
+    "queue_printer_limited": {
+      "message": "Dieser API-Schlüssel darf nur bestimmte Drucker nutzen: Einen Auftrag für jeden Drucker eines Modells kann er nicht drucken."
+    },
+    "queue_filament_short": {
+      "message": "Zu wenig Filament für diesen Auftrag: {slots}."
+    },
+    "queue_filament_missing": {
+      "message": "In keinem Fach geladen: {materials}."
+    },
+    "queue_refused": {
+      "message": "BamBuddy lehnt ab: {error}"
     }
   },
   "issues": {
@@ -1431,6 +1487,66 @@
         "entity_id": {
           "name": "Fach",
           "description": "Der Sensor des AMS-Fachs oder der externen Spule."
+        }
+      }
+    },
+    "get_queue": {
+      "name": "Warteschlange lesen",
+      "description": "Die Aufträge, die in BamBuddys Druckwarteschlange auf den Drucker warten, in BamBuddys Reihenfolge: ihm zugewiesen, für jeden Drucker seines Modells oder ohne Drucker, wo die Datei passt.",
+      "fields": {
+        "device_id": {
+          "name": "Drucker",
+          "description": "Der Drucker, dessen Warteschlange gelesen wird."
+        }
+      }
+    },
+    "release_queue_job": {
+      "name": "Auftrag freigeben",
+      "description": "Gibt einen Auftrag der Druckwarteschlange von BamBuddy frei; einen Auftrag für jeden Drucker eines Modells oder ohne Drucker druckt er auf diesem Drucker. BamBuddy startet ihn, sobald der Drucker frei ist. Braucht einen API-Schlüssel mit „Warteschlange verwalten“.",
+      "fields": {
+        "device_id": {
+          "name": "Drucker",
+          "description": "Der Drucker, für den der Auftrag freigegeben wird."
+        },
+        "job_id": {
+          "name": "Auftrag",
+          "description": "Die ID des Auftrags: das Feld id eines Auftrags im Attribut „Aufträge“ des Sensors „Warteschlange“ des Druckers."
+        },
+        "ignore_filament": {
+          "name": "Filament nicht prüfen",
+          "description": "Gibt den Auftrag auch frei, wenn BamBuddy zu wenig Filament oder ein nicht geladenes Filament findet."
+        }
+      }
+    },
+    "cancel_queue_job": {
+      "name": "Auftrag abbrechen",
+      "description": "Bricht einen wartenden Auftrag der Druckwarteschlange von BamBuddy ab: Er bleibt in BamBuddys Verlauf. Braucht einen API-Schlüssel mit „Warteschlange verwalten“.",
+      "fields": {
+        "device_id": {
+          "name": "Drucker",
+          "description": "Der Drucker, in dessen Warteschlange der Auftrag steht."
+        },
+        "job_id": {
+          "name": "Auftrag",
+          "description": "Die ID des Auftrags: das Feld id eines Auftrags im Attribut „Aufträge“ des Sensors „Warteschlange“ des Druckers."
+        }
+      }
+    },
+    "move_queue_job": {
+      "name": "Auftrag verschieben",
+      "description": "Verschiebt einen Auftrag in der Warteschlange des Druckers; die Aufträge anderer Drucker behalten ihren Platz. Braucht einen API-Schlüssel mit „Warteschlange verwalten“.",
+      "fields": {
+        "device_id": {
+          "name": "Drucker",
+          "description": "Der Drucker, in dessen Warteschlange der Auftrag steht."
+        },
+        "job_id": {
+          "name": "Auftrag",
+          "description": "Die ID des Auftrags: das Feld id eines Auftrags im Attribut „Aufträge“ des Sensors „Warteschlange“ des Druckers."
+        },
+        "position": {
+          "name": "Platz",
+          "description": "Der neue Platz des Auftrags in der Warteschlange des Druckers: 1 ist der erste."
         }
       }
     }

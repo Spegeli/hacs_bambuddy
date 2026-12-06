@@ -556,3 +556,91 @@ get_spools:
           filter:
             integration: bambuddy
             domain: sensor
+get_queue:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          filter:
+            integration: bambuddy
+          # Printers only: AMS units and BamBuddy itself have no enum sensor.
+          entity:
+            integration: bambuddy
+            domain: sensor
+            device_class: enum
+release_queue_job:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          filter:
+            integration: bambuddy
+          # Printers only: AMS units and BamBuddy itself have no enum sensor.
+          entity:
+            integration: bambuddy
+            domain: sensor
+            device_class: enum
+    job_id:
+      required: true
+      example: 17
+      selector:
+        number:
+          min: 1
+          max: 1000000
+          mode: box
+    ignore_filament:
+      default: false
+      selector:
+        boolean:
+cancel_queue_job:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          filter:
+            integration: bambuddy
+          # Printers only: AMS units and BamBuddy itself have no enum sensor.
+          entity:
+            integration: bambuddy
+            domain: sensor
+            device_class: enum
+    job_id:
+      required: true
+      example: 17
+      selector:
+        number:
+          min: 1
+          max: 1000000
+          mode: box
+move_queue_job:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          filter:
+            integration: bambuddy
+          # Printers only: AMS units and BamBuddy itself have no enum sensor.
+          entity:
+            integration: bambuddy
+            domain: sensor
+            device_class: enum
+    job_id:
+      required: true
+      example: 17
+      selector:
+        number:
+          min: 1
+          max: 1000000
+          mode: box
+    position:
+      required: true
+      example: 1
+      selector:
+        number:
+          min: 1
+          max: 1000
+          mode: box

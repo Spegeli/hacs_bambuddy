@@ -266,6 +266,9 @@ class BamBuddyLive:
             return
         self._messages += 1
         coordinator.async_pushed()
+        if kind != "printer_status":
+            # A print started or ended: a job left the queue, or the next may.
+            self.entry.runtime_data.queue.async_pushed()
 
     @callback
     def _note_failure(self, kind: str) -> None:

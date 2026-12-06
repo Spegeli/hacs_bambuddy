@@ -10,6 +10,7 @@ import { formatDurationKept, formatNumber, formatState, hasValue, minutesOf, num
 import { icon, type IconName } from "./icons";
 import { t, type TextKey } from "./i18n";
 import { maintenanceChip } from "./maintenance";
+import { queueChip } from "./queue";
 import { powerChip } from "./power";
 import { compactWords, textAttribute, type CardContext } from "./parts";
 import type { HassEntityState, HeaderChip } from "./types";
@@ -151,7 +152,7 @@ export const canClearHms = (ctx: CardContext): boolean => !!ctx.refs.clearHms &&
 
 // --- Chips ------------------------------------------------------------------
 
-export type DialogChip = "hms" | "firmware" | "maintenance" | "storage" | "power";
+export type DialogChip = "hms" | "firmware" | "maintenance" | "storage" | "power" | "queue";
 
 /** The tone of a Wi-Fi signal as Wi-Fi is commonly judged: good from
  * -67 dBm, fair to -75 dBm, else weak. A signal that wavers near -60 dBm,
@@ -362,6 +363,7 @@ export function chips(ctx: CardContext, open: (chip: DialogChip) => void): Templ
     storage: () => storageChip(ctx, open),
     drying: () => dryingChip(ctx),
     power: () => powerChip(ctx, () => open("power")),
+    queue: () => queueChip(ctx, () => open("queue")),
   };
   const items = ctx.settings.chips.map((name: HeaderChip) => drawers[name]()).filter((item) => item !== nothing);
   return html`${items.length ? html`<div class="pills" aria-live="polite">${items}</div>` : nothing}${hmsLine(ctx, open)}`;

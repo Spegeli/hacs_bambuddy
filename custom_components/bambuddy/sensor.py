@@ -85,6 +85,7 @@ from .models import (
 )
 from .plug_coordinator import BamBuddyPlugCoordinator
 from .plugs import Plug
+from .queue_actions import next_of, queue_view
 
 PARALLEL_UPDATES = 0
 
@@ -392,6 +393,11 @@ PRINTER_SENSORS: tuple[BamBuddyPrinterSensorDescription, ...] = (
         options=PRINT_STATUSES, value_fn=print_status, available_when_offline=True,
         # The printer's name in BamBuddy, for the dashboard card's title.
         attr_fn=lambda data: {"bambuddy_name": bambuddy_name(data.info)},
+    ),
+    BamBuddyPrinterSensorDescription(
+        # BamBuddy's print queue: the jobs waiting for the printer (its values: BamBuddyQueueSensor).
+        key="queue", translation_key="queue", state_class=SensorStateClass.MEASUREMENT,
+        value_fn=lambda _: None, available_when_offline=True,
     ),
     BamBuddyPrinterSensorDescription(
         key="print_hours", translation_key="print_hours", device_class=SensorDeviceClass.DURATION,
@@ -778,9 +784,37 @@ class BamBuddyAmsSlotSensor(BamBuddyAmsEntity, SensorEntity):
         return attributes
 
 
+class BamBuddyQueueSensor(BamBuddyPrinterSensor):
+    """BamBuddy's print queue for the printer: how many jobs wait, the next,
+    and the list (unrecorded: it changes with every job)."""
+
+    _unrecorded_attributes = frozenset({"jobs", "next_job"})
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        queue = self.coordinator.config_entry.runtime_data.queue
+        self.async_on_remove(queue.async_add_listener(self.async_write_ha_state))
+
+    @property
+    def available(self) -> bool:
+        data = self.coordinator.config_entry.runtime_data.queue.data
+        return super().available and data is not None and data.shown
+
+    @property
+    def native_value(self) -> int:
+        return len(queue_view(self.coordinator)["jobs"])
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        view = queue_view(self.coordinator)
+        jobs = view["jobs"]
+        return {"next_job": next_of(jobs), "jobs": jobs, "can_manage": view["can_manage"]}
+
+
 _PRINTER_SENSOR_CLASSES: dict[str, type[BamBuddyPrinterSensor]] = {
     "end_time": BamBuddyEndTimeSensor,
     "maintenance": BamBuddyMaintenanceSensor,
+    "queue": BamBuddyQueueSensor,
 }
 
 

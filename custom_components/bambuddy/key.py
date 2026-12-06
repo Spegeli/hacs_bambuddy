@@ -20,7 +20,7 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
 from .api import BamBuddyApiError, BamBuddyAuthError, BamBuddyClient, BamBuddyError, BamBuddyPermissionError, KeyScopes
-from .const import DOMAIN, KEY_CHECK_INTERVAL, KEY_RETRY_DELAY, MANAGE_INVENTORY
+from .const import DOMAIN, KEY_CHECK_INTERVAL, KEY_RETRY_DELAY, MANAGE_INVENTORY, MANAGE_QUEUE
 from .timers import async_call_later_until_stop
 
 if TYPE_CHECKING:
@@ -100,6 +100,11 @@ class KeyGuard:
     def can_assign_spools(self) -> bool:
         """Manage Inventory, as the last answered check said."""
         return MANAGE_INVENTORY in self._optional
+
+    @property
+    def can_manage_queue(self) -> bool:
+        """Manage Queue, as the last answered check said."""
+        return MANAGE_QUEUE in self._optional
 
     @property
     def refused(self) -> bool:

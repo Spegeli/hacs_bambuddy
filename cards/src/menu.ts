@@ -91,7 +91,11 @@ export class CardMenu {
     }
     this.focusedLast = undefined;
     const enabled = "button:not([disabled]), input:not([disabled])";
-    const next = last.isConnected ? FOCUS_GROUPS.map((group) => last.closest(group)?.querySelector<HTMLElement>(enabled)).find(Boolean) : undefined;
+    // A control that may go with the next state names where the keyboard
+    // goes then: a released job's button, which leaves when the queue is read again.
+    const named = last.dataset["focusNext"];
+    const pointed = named ? root.querySelector<HTMLElement>(named) : null;
+    const next = pointed ?? (last.isConnected ? FOCUS_GROUPS.map((group) => last.closest(group)?.querySelector<HTMLElement>(enabled)).find(Boolean) : undefined);
     // Behind an open dialog the card is out of reach: its safe button then.
     const safe = root.querySelector<HTMLElement>("dialog[open] .dlg-actions .safe");
     (next ?? safe ?? root.querySelector<HTMLElement>('.tabs [aria-selected="true"]') ?? root.querySelector<HTMLElement>(".menu-btn"))?.focus();

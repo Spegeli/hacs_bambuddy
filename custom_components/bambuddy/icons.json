@@ -56,6 +56,9 @@
       },
       "auto_off_skip": {
         "default": "mdi:timer-cancel-outline"
+      },
+      "release_next_job": {
+        "default": "mdi:play-box-multiple-outline"
       }
     },
     "camera": {
@@ -367,6 +370,9 @@
           "ok": "mdi:wrench-check",
           "overdue": "mdi:wrench-clock"
         }
+      },
+      "queue": {
+        "default": "mdi:tray-full"
       }
     },
     "switch": {
@@ -482,6 +488,18 @@
     },
     "get_spools": {
       "service": "mdi:format-list-bulleted"
+    },
+    "get_queue": {
+      "service": "mdi:tray-full"
+    },
+    "release_queue_job": {
+      "service": "mdi:play-box-outline"
+    },
+    "cancel_queue_job": {
+      "service": "mdi:close-box-outline"
+    },
+    "move_queue_job": {
+      "service": "mdi:swap-vertical"
     }
   }
 }

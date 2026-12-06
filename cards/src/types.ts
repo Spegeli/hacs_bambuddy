@@ -68,6 +68,8 @@ export interface Hass {
   formatEntityState: (stateObj: HassEntityState, state?: string) => string;
   localize: LocalizeFunc;
   loadBackendTranslation: (category: string, integration?: string) => Promise<LocalizeFunc>;
+  /** A request to Home Assistant with the user's sign-in (the queue's pictures). */
+  fetchWithAuth?: (path: string, init?: Record<string, unknown>) => Promise<Response>;
   callService: (
     domain: string,
     service: string,
@@ -84,13 +86,14 @@ export type CameraMode = "tap" | "always" | "off";
 export const CAMERA_MODES: readonly CameraMode[] = ["tap", "always", "off"];
 
 /** The status view's blocks below the job, in their default order: the
- * print controls first, so Stop is in reach during a print; the plugs right
- * after them -- after a print the switch-off waits there. */
-export const STATUS_BLOCKS = ["controls", "power", "temperatures", "tools", "ams", "fans", "speed"] as const;
+ * print controls first, so Stop is in reach during a print; BamBuddy's print
+ * queue under them -- after a print the next job waits there --, then the plugs:
+ * the switch-off waits there. */
+export const STATUS_BLOCKS = ["controls", "queue", "power", "temperatures", "tools", "ams", "fans", "speed"] as const;
 export type StatusBlock = (typeof STATUS_BLOCKS)[number];
 
 /** The chips under the printer's name: every one the editor offers. */
-export const HEADER_CHIPS = ["network", "hms", "firmware", "maintenance", "door", "storage", "drying", "power"] as const;
+export const HEADER_CHIPS = ["network", "hms", "firmware", "maintenance", "door", "storage", "drying", "power", "queue"] as const;
 export type HeaderChip = (typeof HEADER_CHIPS)[number];
 
 /** The chips a card shows unless the user chose: the others are offered. */
@@ -266,6 +269,8 @@ export interface PrinterRefs {
   storageUsb: boolean;
   /** BamBuddy's maintenance of the printer: state and tasks. */
   maintenance?: string;
+  /** BamBuddy's print queue for the printer: its jobs, and whether the key may change them. */
+  queue?: string;
   /** The airduct mode: cooling or heating (P2S, X2D, H2 series); laser while the printer has set it for its laser module. */
   airduct?: string;
   /** The ventilation fan of a printer with an airduct: the airduct on cooling and its fans (attribute `fans`). */

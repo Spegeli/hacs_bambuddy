@@ -288,6 +288,7 @@ export function findPrinter(hass: Hass, deviceId: string | undefined): PrinterRe
     storage: one("binary_sensor.sd_card") ?? one("binary_sensor.usb_drive"),
     storageUsb: !keys.has("binary_sensor.sd_card") && keys.has("binary_sensor.usb_drive"),
     maintenance: one("sensor.maintenance"),
+    queue: one("sensor.queue"),
     airduct: one("select.airduct_mode"),
     // Airduct printers: cooling and the fans that bring the air through.
     ventilation: one("fan.ventilation"),

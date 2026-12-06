@@ -14,7 +14,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .api import BamBuddyClient
 from .auto_off import AutoOff, auto_off_for
-from .coordinator import BamBuddyConfigEntry
+from .coordinator import BamBuddyConfigEntry, BamBuddyPrinterCoordinator
 from .entity import (
     BamBuddyAutoOffPart,
     BamBuddyDescribedEntity,
@@ -26,6 +26,7 @@ from .entity import (
 from .models import ACTIVE_STATES, ENDED_STATES, JOB_STATES, PrinterData
 from .plug_coordinator import BamBuddyPlugCoordinator
 from .plugs import Plug
+from .queue_actions import async_release_next
 
 PARALLEL_UPDATES = 1
 
@@ -106,6 +107,7 @@ async def async_setup_entry(
         for coordinator in runtime.printers.values()
         for description in BUTTONS
     )
+    async_add_entities(BamBuddyReleaseNextJob(coordinator) for coordinator in runtime.printers.values())
     plugs = runtime.plugs
 
     def create(plug: Plug) -> list[tuple[str, Callable[[], ButtonEntity]]]:
@@ -135,6 +137,34 @@ class BamBuddyButton(BamBuddyDescribedEntity, ButtonEntity):
             refusal=description.refusal_fn(self.coordinator.data) if description.refusal_fn else description.refusal,
             offline_ok=description.available_when_offline,
         )
+
+
+class BamBuddyReleaseNextJob(BamBuddyDescribedEntity, ButtonEntity):
+    """The first job of BamBuddy's print queue this printer could release or
+    print here. BamBuddy keeps the queue: also while the printer is off.
+    Only with Manage Queue."""
+
+    def __init__(self, coordinator: BamBuddyPrinterCoordinator) -> None:
+        super().__init__(coordinator, _RELEASE_NEXT_JOB)
+        self.available_when_offline = True
+
+    @property
+    def available(self) -> bool:
+        runtime = self.coordinator.config_entry.runtime_data
+        data = runtime.queue.data
+        return super().available and runtime.queue.can_manage and data is not None and data.shown
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        queue = self.coordinator.config_entry.runtime_data.queue
+        self.async_on_remove(queue.async_add_listener(self.async_write_ha_state))
+
+    async def async_press(self) -> None:
+        await async_release_next(self.coordinator)
+
+
+# BamBuddy keeps the queue: also while the printer is off (`available_when_offline`).
+_RELEASE_NEXT_JOB = ButtonEntityDescription(key="release_next_job", translation_key="release_next_job")
 
 
 class BamBuddyPlugRun(BamBuddyPlugMainEntity, ButtonEntity):

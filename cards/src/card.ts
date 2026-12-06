@@ -15,6 +15,7 @@ import { BUSY, FILAMENT_CHANGE, hasValue, RUNNING, stateOf, WITH_JOB } from "./f
 import { BamBuddyPrinterCardEditor, EDITOR_TAG, loadForm } from "./editor";
 import { DEFAULTS, settingsOf, validateConfig, type Settings } from "./forms";
 import { chips, subtitle, type DialogChip } from "./header";
+import { listedJobs } from "./queue";
 import { icon, printerDrawing, type IconName } from "./icons";
 import { rememberLocale, t, type TextKey } from "./i18n";
 import { asOnline, connection, nextIndex, printerTitle, sample, sampleKey, slotOf, snack, type CardContext } from "./parts";
@@ -53,7 +54,7 @@ const OFFLINE = ["offline", "unavailable", "unknown"];
 
 /** The rows of 50 px each status block takes, for the masonry dashboard:
  * the head and the job take four. */
-const BLOCK_ROWS: Record<StatusBlock, number> = { controls: 1, power: 2, temperatures: 2, tools: 1, ams: 2, fans: 1, speed: 1 };
+const BLOCK_ROWS: Record<StatusBlock, number> = { controls: 1, queue: 2, power: 2, temperatures: 2, tools: 1, ams: 2, fans: 1, speed: 1 };
 
 /** The ID of the body, the panel the tabs show their view in. */
 const PANEL = "bb-view";
@@ -347,7 +348,10 @@ export class BamBuddyPrinterCard extends LitElement {
     const plugs = hass ? cardPlugs(hass, this.refs?.plugs ?? []) : [];
     // The tools only on a printer with them (the H3C).
     const tools = this.refs?.tools.some((entityId) => entityId !== undefined) === true;
-    return this.settings.blocks.reduce((size, block) => size + ((block === "power" && !plugs.length) || (block === "tools" && !tools) ? 0 : BLOCK_ROWS[block]), 4);
+    // The queue's block only while a job waits.
+    const queued = hass && this.refs?.queue ? Number(hass.states[this.refs.queue]?.state) > 0 : false;
+    const skipped = (block: StatusBlock): boolean => (block === "power" && !plugs.length) || (block === "tools" && !tools) || (block === "queue" && !queued);
+    return this.settings.blocks.reduce((size, block) => size + (skipped(block) ? 0 : BLOCK_ROWS[block]), 4);
   }
 
   getGridOptions(): { columns: number; min_columns: number; rows: "auto" } {
@@ -730,11 +734,23 @@ export class BamBuddyPrinterCard extends LitElement {
         this.closeDialog();
         return;
       }
+      // A question for a job still listed (one that left takes its question along).
+      const asking = this.dialog?.kind === "queue" ? this.dialog.asking : undefined;
+      if (asking && listedJobs(this.hass as Hass, this.refs?.queue).some((job) => job.id === asking.job)) {
+        event.preventDefault();
+        this.flows.askCancel(undefined);
+        return;
+      }
       if (this.dialog?.kind !== "maintenance" || this.dialog.confirming === undefined) return;
       event.preventDefault();
       this.flows.confirmTask(undefined);
     },
     markDone: (id: number, name: string) => void this.flows.markDone(id, name),
+    releaseJob: (id: number, anyway?: boolean) => void this.flows.releaseJob(id, anyway),
+    askCancel: (id: number | undefined) => this.flows.askCancel(id),
+    cancelJob: (id: number) => void this.flows.cancelJob(id),
+    moveJob: (id: number, place: number) => void this.flows.moveJob(id, place),
+    dragJob: (drag: { job: number; to: number } | undefined) => this.flows.dragJob(drag),
     ...this.scan.actions,
     toggleFold: (which: "pass" | "skip") => this.flows.toggleFold(which),
     now: () => Date.now(),
@@ -817,6 +833,14 @@ export class BamBuddyPrinterCard extends LitElement {
         this.dialog = { kind: "tool", number };
         this.dialogFromMenu = false;
       },
+      openQueue: () => {
+        this.dialogBack = undefined;
+        this.dialog = { kind: "queue" };
+        this.dialogFromMenu = false;
+      },
+      releaseJob: (id) => void this.flows.releaseJob(id),
+      queueBusy: (id) => this.flows.queueBusy(id),
+      redraw: () => this.requestUpdate(),
       openAutoOff: () => {
         // The row that opened them: its label changes with the settings.
         if (this.dialog?.kind === "power") this.parkDialog("dialog .p-open");

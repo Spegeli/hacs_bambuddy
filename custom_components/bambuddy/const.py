@@ -45,8 +45,20 @@ REQUIRED_SCOPES: dict[str, frozenset[str]] = {
 # of them is needed: a key without one gets no reauth and no repair.
 # Manage Inventory: spools may be assigned to slots.
 MANAGE_INVENTORY = "inventory:update"
+# Manage Queue: release, pin, reorder and cancel jobs of BamBuddy's print queue (its reads need the
+# owner's queue:read_all and archives:read_all on BamBuddy 1.2.5.7).
+MANAGE_QUEUE = "queue:update_all"
 OPTIONAL_PERMISSIONS = frozenset(
-    {"websocket:connect", "inventory:read", "inventory:view_assignments", "filaments:read", MANAGE_INVENTORY}
+    {
+        "websocket:connect",
+        "inventory:read",
+        "inventory:view_assignments",
+        "filaments:read",
+        MANAGE_INVENTORY,
+        "queue:read_all",
+        "archives:read_all",
+        MANAGE_QUEUE,
+    }
 )
 
 # How often the running entry checks its key; how soon again after no answer.
@@ -71,6 +83,10 @@ INVENTORY_INTERVAL = timedelta(seconds=60)
 # The note BamBuddy keeps with a maintenance reset made here (its history shows it).
 MAINTENANCE_NOTE = "Reset from Home Assistant"
 INVENTORY_PUSH_COOLDOWN = 1.0
+# BamBuddy's print queue: once a minute, at a print's start and end, and
+# once more after a release, when BamBuddy's scheduler (every 30 s) had its pass.
+QUEUE_INTERVAL = timedelta(seconds=60)
+QUEUE_AFTER_RELEASE = 35.0
 # A check that failed is asked again sooner.
 UPDATE_RETRY_INTERVAL = timedelta(minutes=15)
 # BamBuddy's name and details of a printer and its AMS names change slowly:

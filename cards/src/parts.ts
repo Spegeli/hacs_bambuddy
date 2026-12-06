@@ -4,7 +4,7 @@
 // tappable piece is a button, so it works by keyboard.
 import { html, nothing, type TemplateResult } from "lit";
 
-import { filamentColor, formatGrams, formatNumber, formatPercent, formatState, hasValue, needsOutline, numberAttribute, numericState, stateOf, textOrUndefined } from "./format";
+import { BUSY, filamentColor, formatGrams, formatNumber, formatPercent, formatState, hasValue, needsOutline, numberAttribute, numericState, stateOf, textOrUndefined } from "./format";
 import { icon, type IconName } from "./icons";
 import { placesOf, spoolBasics, type SpoolPlace } from "./actions";
 import { LANGUAGES, t, type TextKey } from "./i18n";
@@ -40,6 +40,12 @@ export const stopQuestion = (hass: Hass, action: Confirmation["action"], key: st
 });
 
 /** What a view needs from the card. */
+/** BamBuddy waits for the plate to be cleared before it starts the next
+ * queued print -- not while a job runs: BamBuddy may not have reset its flag yet. */
+export function plateToClear(ctx: Pick<CardContext, "hass" | "refs" | "status">): boolean {
+  return stateOf(ctx.hass, ctx.refs.plateClearNeeded)?.state === "on" && !BUSY.has(ctx.status);
+}
+
 export interface CardContext {
   hass: Hass;
   /** The configuration with its defaults filled in. */
@@ -123,6 +129,14 @@ export interface CardContext {
   openAutoOff: () => void;
   /** Opens one of the H3C's PrintTools: what it is. */
   openTool: (number: number) => void;
+  /** Opens BamBuddy's print queue for the printer. */
+  openQueue: () => void;
+  /** Releases a queue job (or prints it here); a question it raises opens the queue. */
+  releaseJob: (id: number) => void;
+  /** A queue job being released or cancelled. */
+  queueBusy: (id: number) => boolean;
+  /** Draws the card again: a picture came. */
+  redraw: () => void;
 }
 
 /** A button with an icon and, unless `iconOnly`, its label. While its

@@ -379,6 +379,23 @@ async def test_spool_events_read_the_inventory(
 
 
 @pytest.mark.usefixtures("steady_waits")
+async def test_a_print_start_or_end_reads_the_queue(
+    hass: HomeAssistant, bambuddy_api: SimpleNamespace, freezer: FrozenDateTimeFactory
+) -> None:
+    """A job started or ended: the queue changed. A status message does not read it."""
+    entry, socket = await _connected(hass, bambuddy_api, freezer)
+    with patch.object(type(entry.runtime_data.queue), "async_pushed") as pushed:
+        socket.push({"type": "printer_status", "printer_id": X1C, "data": {}})
+        socket.push({"type": "print_start", "printer_id": X1C, "data": {}})
+        socket.push({"type": "print_complete", "printer_id": X1C, "data": {}})
+        socket.push({"type": "print_complete", "printer_id": 99, "data": {}})
+        socket.end()
+        await hass.async_block_till_done(wait_background_tasks=True)
+
+    assert pushed.call_count == 2
+
+
+@pytest.mark.usefixtures("steady_waits")
 async def test_a_closed_socket_reconnects_with_a_new_token(
     hass: HomeAssistant, bambuddy_api: SimpleNamespace, freezer: FrozenDateTimeFactory
 ) -> None:

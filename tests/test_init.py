@@ -531,6 +531,10 @@ async def test_actions_need_no_entry(hass: HomeAssistant, bambuddy_api: SimpleNa
         "assign_spool",
         "unassign_spool",
         "get_spools",
+        "get_queue",
+        "release_queue_job",
+        "cancel_queue_job",
+        "move_queue_job",
     }
 
 
