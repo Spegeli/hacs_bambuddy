@@ -224,6 +224,15 @@ A sensitivity stays as set on the printer. The other checks are on or off only. 
 | Left nozzle diameter | Sensor | Two nozzles: the left one |
 | Right nozzle diameter | Sensor | Two nozzles: the right one |
 
+### Print queue
+
+| Entity | Type | What it shows |
+|---|---|---|
+| Queue | Sensor | How many jobs of BamBuddy's [print queue](print-queue.md) wait for this printer |
+| Release next job | Button | Releases the first job this printer may release; without one, prints the first job for any printer of its model here (never a job for no printer); needs **Manage Queue** |
+
+*Queue* has the attributes `next_job` (the job BamBuddy starts next: the first that waits for nothing, else the first of the list), `jobs` (both kept out of the recorder) and `can_manage`. Each job has its `id`, `name`, `print_time` (seconds), `grams`, `material`, `color`, `waiting` (`release`, `filament`, `scheduled`, `printer`, `turn_next` or `turn_later`), `scheduled_time`, `offer` (`release`, `print_here` or `none`), `any_model`, `unassigned`, `picks_printer` and `thumbnail`. It stays available while the printer is offline: BamBuddy keeps the queue.
+
 ## AMS units
 
 Each [AMS](glossary.md#ams) unit is a device under its printer: **AMS**, **AMS 2 Pro**, **AMS HT**, **AMS Lite** or the H3C's **AMS 3H**. A unit is known by its serial number, which its device page shows. It keeps its device, entities and history wherever on the printer it is plugged in.
@@ -408,7 +417,7 @@ Home Assistant adds the entity about half a minute later.
 
 While a printer is offline, BamBuddy keeps its last values; so that these old values do not show as current, most of its entities are unavailable. **Online** and **Print status** (`offline`) show it.
 
-These stay available: *Print hours*, *Maintenance*, *Build plate*, *Plate cleared*, *Firmware* and *Camera frame rate*.
+These stay available: *Print hours*, *Maintenance*, *Queue*, *Release next job*, *Build plate*, *Plate cleared*, *Firmware* and *Camera frame rate*.
 
 Home Assistant skips an unavailable entity without an error, with only a warning in its log. An automation that presses an offline printer's *Pause print* or sets its nozzle target sends nothing. The `bambuddy.*` actions refuse instead: [When actions refuse](actions.md#when-actions-refuse).
 

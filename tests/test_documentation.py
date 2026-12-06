@@ -28,6 +28,7 @@ _TOPICS = (
     "entities.md",
     "glossary.md",
     "how-it-works.md",
+    "print-queue.md",
     "printers.md",
     "smart-plugs.md",
     "spool-inventory.md",

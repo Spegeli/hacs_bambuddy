@@ -16,7 +16,7 @@ Connect Home Assistant to BamBuddy, choose your printers, and change either late
 
 ## What each permission opens
 
-The integration refuses a key without **Read Status**, **Control Printer** and **Manage Maintenance**. **Manage Inventory** is optional.
+The integration refuses a key without **Read Status**, **Control Printer** and **Manage Maintenance**. **Manage Inventory** and **Manage Queue** are optional.
 
 | Feature | Permission |
 |---|---|
@@ -25,6 +25,7 @@ The integration refuses a key without **Read Status**, **Control Printer** and *
 | K profiles, a print's objects, the connection check | **Read Status** |
 | The live connection | **Read Status** |
 | The spool assigned to a slot | **Read Status** |
+| The print queue | **Read Status** |
 | Pause, resume, stop, skipping objects, print speed | **Control Printer** |
 | Temperatures, fans, light, airduct, active nozzle | **Control Printer** |
 | AI detection switches, AMS filament backup | **Control Printer** |
@@ -35,8 +36,10 @@ The integration refuses a key without **Read Status**, **Control Printer** and *
 | Switching smart plugs, and the switch-off after a print | **Control Printer** |
 | Marking maintenance done | **Manage Maintenance** |
 | Assigning spools of the inventory to a slot, and removing them | **Manage Inventory** |
+| Releasing, moving and cancelling queued jobs, and printing one here | **Manage Queue** |
 
 - **Without Manage Inventory**, the spool BamBuddy assigned to a slot still shows. Only the way to assign one from Home Assistant is missing.
+- **Without Manage Queue**, the print queue still shows, without its buttons. With BamBuddy 1.2.5.7 the key's owner must also be allowed to read and change every job of the queue (an admin is); else the queue does not show. From BamBuddy 1.3.2 a key of a user who may see only their own jobs shows only those.
 - **A permission counts only as far as the key's owner may do it.** A ticked permission its owner lacks counts as missing.
 - **The live connection** is not needed: a key whose owner may not connect still works, and the status comes with the read every 10 seconds.
 - **No API key can create, change or delete a smart plug.** That is BamBuddy's rule, so BamBuddy's own *Auto Off* cannot be set from Home Assistant.

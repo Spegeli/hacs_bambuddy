@@ -217,6 +217,41 @@ A `place` that is another slot has `printer_id`, `printer_name`, `ams_id`, `tray
 | `by_chip` | Its chip links it to another slot |
 | `printing` | It sits in a slot of another printer with a job under way (preparing, printing or paused) |
 
+## Print queue
+
+Jobs of BamBuddy's print queue for the printer, as its *Queue* sensor lists them: [Print queue](print-queue.md). Each write reads the queue first: a job no longer in this printer's list is refused. The jobs' `id` is in the sensor's attribute `jobs`.
+
+### `bambuddy.get_queue`
+
+Returns the printer's jobs in BamBuddy's order (`jobs`, each as in the sensor's attribute), `can_manage`, and `shown` (false while the queue cannot be read: then `jobs` is empty). Read Status is enough.
+
+### `bambuddy.release_queue_job`
+
+Releases a job: a job waiting for a release may start, a job waiting for its time may start now, a job for any printer of a model or for none becomes this printer's job. BamBuddy starts it as soon as the printer is free.
+
+- `job_id`: the job.
+- `ignore_filament`: release it even when BamBuddy finds too little filament or a filament loaded in no slot (default false).
+
+Needs a key with **Manage Queue**. Refused:
+
+- For a job that waits for nothing to release (it starts once the printer is free).
+- For a job whose file was sliced for a model this printer cannot print.
+- When BamBuddy finds too little filament (`queue_filament_short`, the slots in the placeholder `slots`) or a filament loaded in no slot (`queue_filament_missing`), unless `ignore_filament`.
+- For another user's job, a job awaiting review in BamBuddy, or a job BamBuddy starts right now.
+
+### `bambuddy.cancel_queue_job`
+
+Cancels a waiting job: it leaves the queue and stays in BamBuddy's history. Needs a key with **Manage Queue**. Refused for a job that is no longer waiting.
+
+### `bambuddy.move_queue_job`
+
+Moves a job within the printer's queue.
+
+- `job_id`: the job.
+- `position`: its new place among the printer's jobs, 1 for the first.
+
+Other printers' jobs keep their places. Needs a key with **Manage Queue**.
+
 ## Drying
 
 ### `bambuddy.start_drying`

@@ -1,6 +1,6 @@
 # Automations
 
-Five examples to paste, and how to write triggers that fire only when they should.
+Six examples to paste, and how to write triggers that fire only when they should.
 
 [← Documentation](README.md)
 
@@ -131,6 +131,32 @@ actions:
 ```
 
 **What could go wrong:** if BamBuddy itself stops answering, every entity of the printer turns `unavailable`, not `offline`. Write `to: [offline, unavailable]` to hear of that too. Turning the printer off after a finished print, by hand or with the switch-off after the print, sends nothing: only a status that comes from a running print counts.
+
+## Next job waiting
+
+A push message when a print ends and BamBuddy's queue holds a job for the printer: the plate can be cleared and the next job released.
+
+```yaml
+alias: BamBuddy next job waiting
+triggers:
+  - trigger: state
+    entity_id: sensor.x1c_00m00a000000001_print_status
+    from: [printing, paused]
+    to: finished
+conditions:
+  - condition: numeric_state
+    entity_id: sensor.x1c_00m00a000000001_queue
+    above: 0
+actions:
+  - action: notify.mobile_app_your_phone
+    data:
+      title: Next job waiting
+      message: >-
+        {{ device_attr(trigger.entity_id, 'name') }} is done.
+        Next: {{ state_attr('sensor.x1c_00m00a000000001_queue', 'next_job')['name'] }}
+```
+
+**What could go wrong:** the queue is read once a minute and when a print ends; a job added in BamBuddy in the same moment may not be counted yet.
 
 ## Triggers that do not misfire
 

@@ -37,6 +37,7 @@ The chips sit under the name. **Network**, **HMS** and **Firmware** show by defa
 | SD card / USB drive | **No SD card** or **No USB drive**, only while it is missing | Orange |
 | Drying | **Drying** and the longest time left, only while a unit dries | Blue |
 | Power | The plug's power, or its state | Green while on with the printer online, orange when unreachable, blue while it waits to turn off, else gray |
+| Queue | **Queue** and how many jobs wait, only while one waits; a tap opens the [print queue](print-queue.md) | Blue |
 
 A tap on a chip opens more: its dialog, its sensor, or the Filament tab for **Drying**. While a message matters, a line below the chips says what it is; see [HMS messages](#hms-messages).
 
@@ -59,6 +60,7 @@ These sections follow, in the order you choose:
 | Section | What it holds |
 |---|---|
 | Print controls | **Pause print** or **Resume print**, **Stop print**, **Skip objects**; only during a print |
+| Up next | The job BamBuddy starts next from its [print queue](print-queue.md), with its button; how many jobs wait for a release, how many more wait, and **Open queue**. While every job waits for something, the first one. Only while a job waits, also with the printer offline |
 | Power | The printer's [smart plugs](smart-plugs.md#in-the-card) and the switch-off after the print |
 | Temperatures | Each heater with its target; a tap sets it |
 | PrintTools | The H3C's nine PrintTools; see [PrintTools](#printtools). Only on the H3C |
@@ -226,8 +228,8 @@ The tabs and controls stay the same. Three things differ:
 |---|---|---|---|
 | `printer` | a device ID | none | The printer; the editor lists them |
 | `camera` | `tap`, `always`, `off` | `tap` | The live view: on a tap of its camera button, always while the dashboard is open, or never (the job's cover image then) |
-| `status_blocks` | a list of `controls`, `power`, `temperatures`, `tools`, `ams`, `fans`, `speed` | all seven, in this order | The Status tab's sections below the job, in the list's order; one left out is hidden |
-| `header_chips` | a list of `network`, `hms`, `firmware`, `maintenance`, `door`, `storage`, `drying`, `power` | `network`, `hms`, `firmware` | The chips below the name, in the list's order; one left out is hidden |
+| `status_blocks` | a list of `controls`, `queue`, `power`, `temperatures`, `tools`, `ams`, `fans`, `speed` | all eight, in this order | The Status tab's sections below the job, in the list's order; one left out is hidden |
+| `header_chips` | a list of `network`, `hms`, `firmware`, `maintenance`, `door`, `storage`, `drying`, `power`, `queue` | `network`, `hms`, `firmware` | The chips below the name, in the list's order; one left out is hidden |
 | `compact_chips` | `true`, `false` | `false` | The chips with icon and value only |
 | `start_view` | `status`, `control`, `filament` | `status` | The tab the card opens on |
 | `show_control_tab` | `true`, `false` | `true` | The Control tab |
@@ -250,7 +252,7 @@ ams_folding: folded
 What the table leaves out:
 
 - **`printer`:** the ID is the last part of the address of the printer's device page (`…/config/devices/device/<ID>`).
-- **`status_blocks`:** the job always stays on top. Print controls and print speed show only while a print runs or is paused, power only for a printer with a smart plug, `tools` only on the H3C. A list saved before `tools` came does not show it: add it in the editor.
+- **`status_blocks`:** the job always stays on top. Print controls and print speed show only while a print runs or is paused, power only for a printer with a smart plug, `tools` only on the H3C, `queue` only while a job waits. A list saved before `tools` or `queue` came does not show them: add them in the editor.
 - **`header_chips`:** door, storage and drying show only while they matter, with one chip for all drying units. Power shows only for a printer with a smart plug. Chips never cut their text: more chips take more rows, and each shows its full text as a tooltip.
 - **`compact_chips`:** *OK* instead of *HMS OK*, and *3* instead of *Maintenance: 3 due*. An update shows the version it brings, drying its time (*2×* before it for several units), and a plug its power or its state in a word. An open door and missing storage show as their icon. A tooltip shows the full text, and screen readers read it out.
 - **`start_view`:** Status where that tab is hidden; the editor warns when its options hide it.

@@ -37,6 +37,7 @@ A custom <a href="https://www.home-assistant.io/">Home Assistant</a> integration
 - **Camera** — live view and snapshots through BamBuddy
 - **Dashboard card** — one card per printer, shipped with the integration, arranged as you like
 - **Smart plugs** — switch them, see their power and energy, turn the printer off after a print
+- **Print queue** — BamBuddy's queued jobs per printer: release one, print it here, move or cancel it
 - **Maintenance and updates** — the printer's tasks, a connection check, new BamBuddy and firmware versions
 - **Local and live** — no cloud, any number of printers, and most changes show as soon as BamBuddy hears of them
 
@@ -142,6 +143,7 @@ New versions show under **Settings → Updates** and take a restart of Home Assi
 **Optional:**
 
 - **Manage Inventory**: assigning spools of BamBuddy's inventory to a slot from Home Assistant; without it, the spool BamBuddy assigned to a slot still shows.
+- **Manage Queue**: releasing, moving and cancelling queued jobs from Home Assistant; without it, the queue still shows.
 
 BamBuddy cannot add a permission to an existing key: if one is missing, create a new key and enter it in Home Assistant.
 
@@ -204,7 +206,7 @@ Four more, for HMS messages, the chamber light, wet filament and a printer lost 
 The [overview](https://github.com/Spegeli/hacs_bambuddy/blob/main/documentation/README.md) says what each page holds:
 
 - **Set up:** [Configuration](https://github.com/Spegeli/hacs_bambuddy/blob/main/documentation/configuration.md), [Printers](https://github.com/Spegeli/hacs_bambuddy/blob/main/documentation/printers.md)
-- **Use:** [Dashboard card](https://github.com/Spegeli/hacs_bambuddy/blob/main/documentation/dashboard-card.md), [AMS and filament](https://github.com/Spegeli/hacs_bambuddy/blob/main/documentation/ams-and-filament.md), [Spool inventory](https://github.com/Spegeli/hacs_bambuddy/blob/main/documentation/spool-inventory.md), [Chamber](https://github.com/Spegeli/hacs_bambuddy/blob/main/documentation/chamber.md), [Smart plugs](https://github.com/Spegeli/hacs_bambuddy/blob/main/documentation/smart-plugs.md), [Automations](https://github.com/Spegeli/hacs_bambuddy/blob/main/documentation/automations.md)
+- **Use:** [Dashboard card](https://github.com/Spegeli/hacs_bambuddy/blob/main/documentation/dashboard-card.md), [AMS and filament](https://github.com/Spegeli/hacs_bambuddy/blob/main/documentation/ams-and-filament.md), [Spool inventory](https://github.com/Spegeli/hacs_bambuddy/blob/main/documentation/spool-inventory.md), [Print queue](https://github.com/Spegeli/hacs_bambuddy/blob/main/documentation/print-queue.md), [Chamber](https://github.com/Spegeli/hacs_bambuddy/blob/main/documentation/chamber.md), [Smart plugs](https://github.com/Spegeli/hacs_bambuddy/blob/main/documentation/smart-plugs.md), [Automations](https://github.com/Spegeli/hacs_bambuddy/blob/main/documentation/automations.md)
 - **Look up:** [Entities](https://github.com/Spegeli/hacs_bambuddy/blob/main/documentation/entities.md), [Actions](https://github.com/Spegeli/hacs_bambuddy/blob/main/documentation/actions.md), [Glossary](https://github.com/Spegeli/hacs_bambuddy/blob/main/documentation/glossary.md)
 - **Help:** [How it works](https://github.com/Spegeli/hacs_bambuddy/blob/main/documentation/how-it-works.md), [Troubleshooting](https://github.com/Spegeli/hacs_bambuddy/blob/main/documentation/troubleshooting.md), [Updating](https://github.com/Spegeli/hacs_bambuddy/blob/main/documentation/updating.md)
 

@@ -11,9 +11,10 @@ These pages describe the latest stable release. A beta's new parts are in its [r
 | [Dashboard card](dashboard-card.md) | Adding the card, its tabs and chips, camera, HMS messages, maintenance, options |
 | [AMS and filament](ams-and-filament.md) | Slots, loading, setting a filament, K profiles, drying, filament backup, the external spool |
 | [Spool inventory](spool-inventory.md) | BamBuddy's spools, or Spoolman's through BamBuddy: shown, assigned, scanned by their label |
+| [Print queue](print-queue.md) | BamBuddy's queued jobs: which printer shows which, releasing, printing here, moving, cancelling |
 | [Chamber](chamber.md) | Heating and ventilating, and what locks what |
 | [Smart plugs](smart-plugs.md) | Switching plugs, power and energy, turning the printer off after a print |
-| [Automations](automations.md) | Five examples to copy, and triggers that do not misfire |
+| [Automations](automations.md) | Six examples to copy, and triggers that do not misfire |
 | [Entities](entities.md) | Every entity by name, entity IDs, disabled entities |
 | [Actions](actions.md) | Every `bambuddy.*` action with its fields and refusals |
 | [Glossary](glossary.md) | AMS, HMS, K profile, airduct and the other terms |
