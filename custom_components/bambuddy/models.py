@@ -140,24 +140,26 @@ _MODEL_NAMES = {
     "BL-P001": "X1C", "BL-P002": "X1", "BL-P003": "X1E", "C13": "X1E", "C11": "P1P", "C12": "P1S", "N7": "P2S",
     "N6": "X2D", "N9": "A2L", "A11": "A1", "A12": "A1 Mini", "N1": "A1 Mini", "N2S": "A1", "A04": "A1 Mini",
     "O1D": "H2D", "O1E": "H2D Pro", "O2D": "H2D Pro", "O1C": "H2C", "O1C2": "H2C", "O1S": "H2S", "N10": "H3C",
+    "N11": "P3C",
 }  # fmt: skip
 _CANONICAL = {code: name.upper() for code, name in _MODEL_NAMES.items()}
 
 # The models by their names in upper case (`model_key` maps a code to its model).
 _A1_FAMILY = frozenset({"A1", "A1 MINI", "A2L"})
-_DOOR = frozenset({"X1", "X1C", "X1E", "X2D", "P2S", "H2D", "H2D PRO", "H2C", "H2S", "H3C"})
-_AIRDUCT = frozenset({"P2S", "X2D", "H2C", "H2D", "H2D PRO", "H2S", "H3C"})
+_DOOR = frozenset({"X1", "X1C", "X1E", "X2D", "P2S", "H2D", "H2D PRO", "H2C", "H2S", "H3C", "P3C"})
+_AIRDUCT = frozenset({"P2S", "X2D", "H2C", "H2D", "H2D PRO", "H2S", "H3C", "P3C"})
 # An Ethernet port: only the X1E and the H2D Pro (Bambu's spec pages and FAQs, 2026-10-19). BamBuddy's own
 # list holds more models; a printer without a port never reports a cable.
 _ETHERNET = frozenset({"X1E", "H2D PRO"})
 # No SD slot but a USB port (and internal storage): BamBuddy's SD card flag
 # tells a USB drive.
-_USB_DRIVE = frozenset({"P2S", "X2D", "H2C", "H2D", "H2D PRO", "H2S", "H3C"})
+_USB_DRIVE = frozenset({"P2S", "X2D", "H2C", "H2D", "H2D PRO", "H2S", "H3C", "P3C"})
 # "Exhaust fan" is Bambu's name for fan 3 of these (Bambu Studio's default; the H2 wiki's
 # „Bauraumabluftlüfter“); on the P2S it is the External Exhaust Fan kit, there only when BamBuddy
 # reports it (`exhaust_fan_present`: airduct part 3, bambu_mqtt.py).
-# The H3C's fan 3 sits on its back wall too (a tester's H3C, set from BamBuddy).
-_EXHAUST_FAN = frozenset({"P2S", "X2D", "H2C", "H2D", "H2D PRO", "H2S", "H3C"})
+# The H3C's fan 3 sits on its back wall too (a tester's H3C, set from BamBuddy); the
+# P3C's is built in as well (Bambu Studio's N11.json: part 3 "Exhaust").
+_EXHAUST_FAN = frozenset({"P2S", "X2D", "H2C", "H2D", "H2D PRO", "H2S", "H3C", "P3C"})
 _EXHAUST_KIT = frozenset({"P2S"})
 # Fan 2 is the left auxiliary fan and fan 10 the right one here; the P2S has them the other way
 # round (Bambu Studio's N6.json and N7.json; BamBuddy calls fan 10 "left" on both, #3373).
@@ -176,14 +178,14 @@ _SCREEN_DRYING = frozenset({"A1", "A1 MINI"})
 # on 110 V -- the higher, so no printer is refused what it reaches.
 _HEATER_MAX: dict[str, dict[str, int]] = {
     "nozzle": {
-        **dict.fromkeys(("A1", "A1 MINI", "A2L", "P1P", "P1S", "P2S", "X1", "X1C", "X2D"), 300),
+        **dict.fromkeys(("A1", "A1 MINI", "A2L", "P1P", "P1S", "P2S", "X1", "X1C", "X2D", "P3C"), 300),
         "X1E": 320,
         **dict.fromkeys(("H2D", "H2D PRO", "H2C", "H2S", "H3C"), 350),
     },
     "bed": {
         **dict.fromkeys(("A1 MINI", "A2L"), 80),
         **dict.fromkeys(("A1", "P1P", "P1S"), 100),
-        **dict.fromkeys(("X1E", "P2S"), 110),
+        **dict.fromkeys(("X1E", "P2S", "P3C"), 110),
         **dict.fromkeys(("X1", "X1C", "X2D", "H2D", "H2D PRO", "H2C", "H2S", "H3C"), 120),
     },
     # BamBuddy takes up to 65 °C; the X1E heats its chamber to 60 °C (Bambu's
@@ -201,13 +203,16 @@ EXTERNAL_AMS = 255
 AMS_HT_FIRST_ID = 128
 # The place BamBuddy gives the A2L's AMS Lite.
 AMS_LITE_PLACE = 6
-# BamBuddy's unit id of the H3C's AMS 3H.
+# BamBuddy's unit ids of the rack AMS units: the H3C's AMS 3H, the P3C's AMS 3P.
 AMS_3H_PLACE = 32
+AMS_3P_PLACE = 33
+RACK_AMS_PLACES = (AMS_3H_PLACE, AMS_3P_PLACE)
 # Bambu Studio's global tray id per AMS type (BamBuddy 1.3.1's `ams_type`):
 # the AMS HT by its unit id, the rest from a first id on.
 _FIRST_TRAY = {5: 24, 6: 28, 7: 37}
 AMS_TYPE_HT = 4
 AMS_TYPE_3H = 6
+AMS_TYPE_3P = 7
 # BamBuddy's airduct modes; the laser mode (the H2 series' laser module) only the printer sets.
 AIRDUCT_MODES = {0: "cooling", 1: "heating", 2: "laser"}
 
@@ -279,7 +284,8 @@ _X1_SERIES = frozenset({"X1", "X1C", "X1E"})
 _H2D = frozenset({"H2D"})
 # The H3C's clump detector: Bambu's list for it names nozzle clumping, Bambu
 # Studio's N10.json no clump position calibration -- taken as the H2S has it.
-_SEPARATE_DETECTORS = frozenset({"P2S", "X2D", "H2D PRO", "H2S", "H2C", "H3C"})
+# The P3C's N11.json has the H3C's flags.
+_SEPARATE_DETECTORS = frozenset({"P2S", "X2D", "H2D PRO", "H2S", "H2C", "H3C", "P3C"})
 _AIR_PRINTING = frozenset({"H2D PRO", "H2C"})
 # Before it, the H2D had the X1's single AI monitoring switch.
 _H2D_SEPARATE_DETECTORS_FIRMWARE = "01.01.02.08"
@@ -426,8 +432,8 @@ def display_model(model: str | None) -> str:
 # BamBuddy does not know -- up to 5, a camera it takes from elsewhere up to 15.
 CAMERA_MIN_FPS = 5
 CAMERA_FPS_STEP = 5
-_RTSP_PREFIXES = ("X1", "X2", "H2", "H3", "P2")
-_RTSP_CODES = frozenset({"BL-P001", "C13", "N6", "O1D", "O1C", "O1C2", "O1S", "O1E", "O2D", "N7", "N10"})
+_RTSP_PREFIXES = ("X1", "X2", "H2", "H3", "P2", "P3")
+_RTSP_CODES = frozenset({"BL-P001", "C13", "N6", "O1D", "O1C", "O1C2", "O1S", "O1E", "O2D", "N7", "N10", "N11"})
 # The most frames a second BamBuddy streams: an external camera, an RTSP
 # camera, the chamber image (A1, P1, A2L and any model it does not know).
 _EXTERNAL_FPS = 15
@@ -527,7 +533,7 @@ class PrinterData:
 
     @property
     def has_inputs(self) -> bool:
-        """Nine external inputs, one per tool (the H3C): BamBuddy reports more than two."""
+        """An external input per tool (a rack printer): BamBuddy reports more than two."""
         return len(self.external_spools) > 2
 
     # An unknown model gets only what every printer has: fans an A1 lacks
@@ -713,22 +719,24 @@ def ams_key(unit: dict[str, Any]) -> str:
 def studio_ams_type(unit: dict[str, Any]) -> int | None:
     """The unit's type as Bambu Studio counts it (BamBuddy 1.3.1's
     `ams_type`); without it, by place where that tells it: the A2L's AMS Lite
-    5, the AMS 3H 6; None otherwise."""
+    5, the AMS 3H 6, the AMS 3P 7; None otherwise."""
     kind = unit.get("ams_type")
     if isinstance(kind, int) and kind > 0:
         return kind
     unit_id = unit.get("id")
-    return {AMS_LITE_PLACE: 5, AMS_3H_PLACE: AMS_TYPE_3H}.get(unit_id) if isinstance(unit_id, int) else None
+    places = {AMS_LITE_PLACE: 5, AMS_3H_PLACE: AMS_TYPE_3H, AMS_3P_PLACE: AMS_TYPE_3P}
+    return places.get(unit_id) if isinstance(unit_id, int) else None
 
 
 def ams_type_by_place(unit: dict[str, Any]) -> bool:
     """Whether a unit's place tells its type without BamBuddy's module type:
     an AMS HT (ids 128-135), the A2L's AMS Lite (place 6), the H3C's AMS 3H
-    (place 32, or BamBuddy 1.3.1's type 6)."""
+    (place 32, or BamBuddy 1.3.1's type 6), the P3C's AMS 3P (place 33, or
+    type 7)."""
     unit_id = unit.get("id", 0)
-    if unit.get("ams_type") == AMS_TYPE_3H:
+    if unit.get("ams_type") in (AMS_TYPE_3H, AMS_TYPE_3P):
         return True
-    return isinstance(unit_id, int) and (unit_id >= AMS_HT_FIRST_ID or unit_id in (AMS_LITE_PLACE, AMS_3H_PLACE))
+    return isinstance(unit_id, int) and (unit_id >= AMS_HT_FIRST_ID or unit_id in (AMS_LITE_PLACE, *RACK_AMS_PLACES))
 
 
 def ams_label(unit_id: int) -> str:
@@ -739,18 +747,20 @@ def ams_label(unit_id: int) -> str:
         return "AMS Lite"
     if unit_id == AMS_3H_PLACE:
         return "AMS 3H"
+    if unit_id == AMS_3P_PLACE:
+        return "AMS 3P"
     kind = "AMS HT" if unit_id >= AMS_HT_FIRST_ID else "AMS"
     return f"{kind} {chr(ord('A') + ams_number(unit_id) - 1)}"
 
 
 # The kinds of AMS unit, as `ams_model` names them.
-AMS_MODELS = ("AMS", "AMS 2 Pro", "AMS HT", "AMS Lite", "AMS 3H")
+AMS_MODELS = ("AMS", "AMS 2 Pro", "AMS HT", "AMS Lite", "AMS 3H", "AMS 3P")
 
 
 def ams_letter(unit_id: int) -> str | None:
     """A place's letter as on the printer (`ams_label`), in small: a-d, AMS
-    HT a-h; none for the A2L's AMS Lite and the H3C's AMS 3H."""
-    return None if unit_id in (AMS_LITE_PLACE, AMS_3H_PLACE) else ams_label(unit_id)[-1].lower()
+    HT a-h; none for the A2L's AMS Lite and the rack AMS units (AMS 3H, AMS 3P)."""
+    return None if unit_id in (AMS_LITE_PLACE, *RACK_AMS_PLACES) else ams_label(unit_id)[-1].lower()
 
 
 def ams_object_id(model: str, printer_key: str, unit_id: int, serial: str | None, key: str) -> str:
@@ -925,12 +935,27 @@ def nozzle_parts(code: str | None, diameter: Any = None) -> NozzleParts | None:
 # Bit 0x20 of a rack entry's `stat`: the tool holds filament (empty tools
 # report 0 or 1, filled ones 160, 161, 176 or 49).
 RACK_FILAMENT = 0x20
+# Every place any rack printer has (the H3C's nine); a printer's own: `tool_places`.
 TOOL_PLACES = range(1, 10)
+# The PrintTools a model's rack holds (Bambu Studio's default_nozzle_count of
+# N10.json and N11.json), and its rack AMS.
+RACK_PLACES: dict[str, int] = {"H3C": 9, "P3C": 7}
+RACK_AMS: dict[str, str] = {"H3C": "AMS 3H", "P3C": "AMS 3P"}
+
+
+def rack_places(model: str | None) -> int:
+    """How many PrintTools a model's rack holds; 0 for a model without one."""
+    return RACK_PLACES.get(model_key(model), 0)
+
+
+def rack_ams_model(model: str | None) -> str | None:
+    """The rack AMS a model is built for; None for a model without a rack."""
+    return RACK_AMS.get(model_key(model))
 
 
 @dataclass(frozen=True)
 class Tool:
-    """One of the H3C's PrintTools, by its place in the rack (1-9)."""
+    """One of a rack printer's PrintTools, by its place in the rack (1-9)."""
 
     number: int
     code: str
@@ -942,20 +967,38 @@ class Tool:
 
 
 def has_tool_rack(data: PrinterData) -> bool:
-    """A printer with the H3C's rack of nine PrintTools (by its model, known
-    before the printer reports)."""
-    return model_key(data.model) == "H3C"
+    """A printer with a rack of PrintTools (the H3C, the P3C; by its model,
+    known before the printer reports)."""
+    return rack_places(data.model) > 0
+
+
+def tool_places(data: PrinterData) -> range:
+    """The places of the printer's rack, 1 to its size; none without a rack."""
+    return range(1, rack_places(data.model) + 1)
+
+
+def _in_hotend(data: PrinterData) -> set[int]:
+    """The places whose rack AMS slot BamBuddy 1.4.0 says is in its tool
+    (`in_hotend`: from the tool's `snow` on the AMS 3P, the tray's state on
+    the AMS 3H); none before 1.4.0 or without a rack AMS."""
+    unit = next((unit for unit in data.ams_units if is_rack_ams(unit, data)), None)
+    trays = unit.get("tray") or [] if unit is not None else []
+    return {part_id(tray) + 1 for tray in trays if isinstance(tray, dict) and tray.get("in_hotend") is True}
 
 
 def tools(data: PrinterData) -> dict[int, Tool]:
     """The PrintTools the rack reports, by number; the first entry per
-    place counts, one without a place or with an unknown code is left out."""
+    place counts, one without a place or with an unknown code is left out.
+    A tool holds filament by its stat bit or by BamBuddy's `in_hotend` on
+    its own rack AMS slot."""
+    places = tool_places(data) if has_tool_rack(data) else TOOL_PLACES
+    loaded = _in_hotend(data)
     found: dict[int, Tool] = {}
     for entry in data.status.get("nozzle_rack") or []:
         if not isinstance(entry, dict):
             continue
         address = entry.get("addr_id")
-        if not isinstance(address, int) or isinstance(address, bool) or address + 1 not in TOOL_PLACES or address + 1 in found:
+        if not isinstance(address, int) or isinstance(address, bool) or address + 1 not in places or address + 1 in found:
             continue
         code = str(entry.get("nozzle_type") or "")
         parts = nozzle_parts(code, entry.get("nozzle_diameter"))
@@ -968,12 +1011,22 @@ def tools(data: PrinterData) -> dict[int, Tool]:
             address + 1,
             code.split("-")[0].upper(),
             parts,
-            isinstance(stat, int) and bool(stat & RACK_FILAMENT),
+            (isinstance(stat, int) and bool(stat & RACK_FILAMENT)) or address + 1 in loaded,
             entry.get("id") == 0,
             seconds if isinstance(seconds, int) and not isinstance(seconds, bool) else None,
             color if isinstance(color, str) and color.upper() not in ("", "00000000") else None,
         )
     return found
+
+
+def reported_places(data: PrinterData) -> set[int]:
+    """The places at which the rack reports a tool, whether or not its nozzle
+    code is one `tools` can read."""
+    return {
+        entry["addr_id"] + 1
+        for entry in data.status.get("nozzle_rack") or []
+        if isinstance(entry, dict) and isinstance(entry.get("addr_id"), int) and not isinstance(entry["addr_id"], bool)
+    }
 
 
 def mounted_tool(data: PrinterData) -> int | None:
@@ -999,6 +1052,9 @@ def ams_model(unit: dict[str, Any], printer: PrinterData) -> str:
     # The H3C's AMS 3H: BamBuddy 1.3.1's module, its type 6, its place 32.
     if module == "n10a" or unit.get("ams_type") == AMS_TYPE_3H or unit_id == AMS_3H_PLACE:
         return "AMS 3H"
+    # The P3C's AMS 3P: BamBuddy 1.4.0's module, its type 7, its place 33.
+    if module == "n11a" or unit.get("ams_type") == AMS_TYPE_3P or unit_id == AMS_3P_PLACE:
+        return "AMS 3P"
     if module == "n3s" or (isinstance(unit_id, int) and unit_id >= AMS_HT_FIRST_ID):
         return "AMS HT"
     if module == "n3f":
@@ -1009,6 +1065,21 @@ def ams_model(unit: dict[str, Any], printer: PrinterData) -> str:
     if module == "ams_f1" or unit_id == AMS_LITE_PLACE:
         return "AMS Lite"
     return "AMS Lite" if unit_id == 0 and model_key(printer.model) in {"A1", "A1 MINI"} else "AMS"
+
+
+def is_rack_ams(unit: dict[str, Any], printer: PrinterData) -> bool:
+    """A rack printer's own AMS: the H3C's AMS 3H, the P3C's AMS 3P, whose
+    slots feed the PrintTool at their place."""
+    return ams_model(unit, printer) in RACK_AMS.values()
+
+
+def rack_only(data: PrinterData) -> bool:
+    """BamBuddy loads and unloads only rack AMS slots: on a rack printer
+    while a rack AMS is reported, or no unit at all (its layout then has the
+    rack unit; bambu_mqtt.py 8857, tray_ids.py 336-354). With other units
+    reported and no rack AMS, it loads those the normal way."""
+    units = data.ams_units
+    return has_tool_rack(data) and (not units or any(is_rack_ams(unit, data) for unit in units))
 
 
 # The AMS units with a heater, and the hottest each dries at (Bambu Lab's
@@ -1070,7 +1141,7 @@ def ams_number(unit_id: int) -> int:
     A2L's AMS Lite (BamBuddy's id 6) as 1."""
     if unit_id >= AMS_HT_FIRST_ID:
         return unit_id - AMS_HT_FIRST_ID + 1
-    if unit_id in (AMS_LITE_PLACE, AMS_3H_PLACE):
+    if unit_id in (AMS_LITE_PLACE, *RACK_AMS_PLACES):
         return 1
     return unit_id + 1
 
@@ -1079,10 +1150,10 @@ def ams_number(unit_id: int) -> int:
 def tray_id(unit: dict[str, Any], slot: int) -> int:
     """BamBuddy's global id of an AMS slot, as `tray_now` and ams/load use
     it. BamBuddy 1.3.1 names each unit's type: an AMS HT is its unit id, an
-    A2L's AMS Lite 24-27, an AMS 3H 28-36, an AMS-B from 37. Without a type
+    A2L's AMS Lite 24-27, an AMS 3H 28-36, an AMS 3P 37-43. Without a type
     (BamBuddy 1.2.5.7, 1.3.0) the place tells: 0-15 for AMS units 0-3,
     24-27 for an A2L's AMS Lite, the unit id for an AMS HT, 28-36 for the
-    AMS 3H (unit 32)."""
+    AMS 3H (unit 32), 37-43 for the AMS 3P (unit 33)."""
     unit_id = part_id(unit)
     kind = unit.get("ams_type")
     if kind == AMS_TYPE_HT or (kind not in _FIRST_TRAY and unit_id >= AMS_HT_FIRST_ID):
@@ -1093,6 +1164,8 @@ def tray_id(unit: dict[str, Any], slot: int) -> int:
         return 24 + slot
     if unit_id == AMS_3H_PLACE:
         return 28 + slot
+    if unit_id == AMS_3P_PLACE:
+        return 37 + slot
     return unit_id * 4 + slot
 
 
@@ -1240,21 +1313,21 @@ def active_tray(data: PrinterData) -> int | None:
 
 
 def _fed_from_input(data: PrinterData) -> bool:
-    """An H3C whose extruder is fed from an external input (its AMS 3H not
-    connected, or the TPU tool), not from the AMS: tray_now does not tell
-    the input then."""
+    """A rack printer whose extruder is fed from an external input (its rack
+    AMS not connected, or the TPU tool), not from the AMS: tray_now does not
+    tell the input then."""
     slots = data.status.get("extruder_slots")
     first = slots.get("0") if isinstance(slots, dict) else None
     return isinstance(first, dict) and first.get("ams_id") in (EXTERNAL_LEFT, EXTERNAL_RIGHT)
 
 
 def _input_on_toolhead(data: PrinterData) -> int | None:
-    """The input of the tool on the H3C's toolhead -- the rack's entry 0, at
-    address a, takes input 255 - a; None without a tool there."""
+    """The input of the tool on a rack printer's toolhead -- the rack's entry
+    0, at address a, takes input 255 - a; None without a tool there."""
     rack = data.status.get("nozzle_rack") or []
     mounted = next((tool for tool in rack if isinstance(tool, dict) and tool.get("id") == 0), None)
     address = mounted.get("addr_id") if mounted else None
-    return 255 - address if isinstance(address, int) and 0 <= address < 9 else None
+    return 255 - address if isinstance(address, int) and 0 <= address < rack_places(data.model) else None
 
 
 def find_tray(data: PrinterData, global_id: int) -> tuple[dict[str, Any], int] | None:
@@ -1271,8 +1344,9 @@ def find_tray(data: PrinterData, global_id: int) -> tuple[dict[str, Any], int] |
     return None
 
 
-# An H3C's external inputs: one per tool, input 256 - n feeding tool n
-# (Bambu Studio: a hotend at rack address a takes input 255 - a).
+# A rack printer's external inputs: one per tool, input 256 - n feeding
+# tool n (Bambu Studio: a hotend at rack address a takes input 255 - a); the
+# H3C's 247-255, the P3C's 249-255.
 FIRST_INPUT = 247
 INPUT_TOOLS = range(1, 10)
 
@@ -1282,21 +1356,22 @@ _TWO_EXTERNAL = frozenset({"H2D", "H2D PRO", "H2C", "X2D"})
 
 
 def external_count(model: str | None) -> int | None:
-    """How many external places a model has: the H3C's nine inputs, two on a
-    two-nozzle printer, one on the others; None for a model unknown here."""
+    """How many external places a model has: an input per PrintTool on a rack
+    printer, two on a two-nozzle printer, one on the others; None for a model
+    unknown here."""
     key = model_key(model)
     if key not in _CANONICAL.values():
         return None
-    return len(INPUT_TOOLS) if key == "H3C" else 2 if key in _TWO_EXTERNAL else 1
+    return rack_places(key) or (2 if key in _TWO_EXTERNAL else 1)
 
 
 def input_tool(global_id: int) -> int:
-    """The tool an H3C's input feeds, as its screen and BamBuddy number them: 255 tool 1, 247 tool 9."""
+    """The tool a rack printer's input feeds, as its screen and BamBuddy number them: 255 tool 1, 247 tool 9."""
     return 256 - global_id
 
 
 def input_global_id(tray: int) -> int:
-    """An H3C input's global id from BamBuddy's slot of it in AMS 255."""
+    """A rack printer input's global id from BamBuddy's slot of it in AMS 255."""
     return EXTERNAL_LEFT + tray if tray < 2 else FIRST_INPUT + tray - 2
 
 

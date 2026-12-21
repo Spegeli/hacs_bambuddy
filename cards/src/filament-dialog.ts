@@ -478,7 +478,7 @@ function nozzleLines(ctx: CardContext): string[] {
  * filament track switch). */
 function slotNozzleLines(ctx: CardContext, entityId: string): string[] {
   const { hass, refs } = ctx;
-  // The H3C: the PrintTool the slot feeds, not the one on the toolhead.
+  // A rack printer: the PrintTool the slot feeds, not the one on the toolhead.
   const tool = slotTool(ctx, entityId);
   if (tool?.known) return [t(hass, "nozzle_side", { side: t(hass, "tool_name", { n: tool.number }), nozzle: toolLine(hass, tool) })];
   if (!refs.dual) {

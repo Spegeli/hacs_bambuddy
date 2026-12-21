@@ -327,6 +327,14 @@ def test_a_place_names_an_input_or_a_side(
     }
 
 
+def test_p3c_input_is_named_by_its_tool() -> None:
+    """A P3C's input in BamBuddy's AMS 255 slot 4 is 249, which feeds tool 7
+    -- by the model BamBuddy names and by this entry's count alike."""
+    assert place_json(_placed(255, 4, "P3C"), X1C)["input"] == 7
+    assert place_json(_placed(255, 4), X1C, {99: 7})["input"] == 7
+    assert place_json(_placed(255, 1, "P3C"), X1C)["input"] == 1
+
+
 def test_an_assignment_row_keeps_bambuddys_printer_model() -> None:
     """BamBuddy 1.3.1 names the printer's model in an assignment row; 1.2.5.7 does not."""
     rows = load_fixture("inventory_assignments.json")
@@ -352,9 +360,11 @@ def test_the_entrys_printers_count_their_external_places_by_model_first() -> Non
         3: _printer(3, "P1S", 1),
         4: SimpleNamespace(printer_id=4, data=None),
         5: _printer(5, None, 2, dual=True),
+        # A P3C has seven, one per PrintTool of its rack.
+        6: _printer(6, "P3C", 3),
     }
     coordinator = SimpleNamespace(config_entry=SimpleNamespace(runtime_data=SimpleNamespace(printers=printers)))
-    assert external_counts(coordinator) == {1: 9, 2: 2, 3: 1, 5: 2}  # type: ignore[arg-type]
+    assert external_counts(coordinator) == {1: 9, 2: 2, 3: 1, 5: 2, 6: 7}  # type: ignore[arg-type]
 
 
 def test_a_spoolman_spool_without_a_material_still_has_a_name() -> None:

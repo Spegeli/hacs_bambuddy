@@ -316,7 +316,7 @@ describe("the H3C's nozzles in words", () => {
     ]);
   });
 
-  it("names nine alike nozzles in one line, and only places the rack reports", async () => {
+  it("names alike nozzles in one line, counting the places the rack reports", async () => {
     const alike = await deCard({ tools: nine() });
     (await menuItem(alike, "Druckerinformationen")).click();
     await alike.updateComplete;
@@ -324,9 +324,8 @@ describe("the H3C's nozzles in words", () => {
     const partial = await deCard({ tools: nine().map((tool, index) => (index === 4 ? null : tool)) });
     (await menuItem(partial, "Druckerinformationen")).click();
     await partial.updateComplete;
-    const lines = [...(findAll(partial, "dialog .spec-row").find((each) => text(each).startsWith("Düsen"))?.querySelectorAll(".spec-value > span") ?? [])].map((span) => text(span));
-    expect(lines).toHaveLength(8);
-    expect(lines[4]?.startsWith("6: ")).toBe(true);
+    // Eight fitted, equal tools read "8 × …": the count is of the fitted tools.
+    expect(text(findAll(partial, "dialog .spec-row").find((each) => text(each).startsWith("Düsen")) ?? null)).toBe(`Düsen 8 × 0,4${NBSP}mm · Gehärteter Stahl · 1,75${NBSP}mm`);
   });
 
   it("leaves the nozzle out of its subtitle", async () => {
@@ -400,6 +399,35 @@ describe("the 2.85 mm tool's slot shows its input", () => {
     const swatches = findAll(card, ".ams-column .ams-slot .swatch");
     expect(swatches[7]?.getAttribute("style")).toContain("#FF00FF");
     expect(find(card, '.tool-tile[data-tool="8"] .tool-dot')?.getAttribute("style")).toContain("#FF00FF");
+  });
+});
+
+describe("an empty AMS 3H slot whose spool sits on its tool's input", () => {
+  // A spool fed through tool 3's bypass inlet: slot 3 reads empty, input 253 holds it.
+  const inputs = H3C_INPUTS.map((input) =>
+    input.trayId === 253 ? { name: "Generic TPU", type: "TPU", color: "#FF00FF", remaining: null, trayId: 253 } : { trayId: input.trayId },
+  );
+  async function bypassCard() {
+    const devices = h3c({ externalSpools: inputs }).map((device) =>
+      device.id === "dev-h3c"
+        ? device
+        : { ...device, entities: device.entities.map((entity) => (/_slot_3$/.test(entity.entityId) ? { ...entity, state: "empty", attributes: { ...entity.attributes, empty: true, name: null, type: null, color: null, rfid: false, present: false } } : entity)) },
+    );
+    const hass = makeHass({ devices, language: "de" });
+    return { card: await mountCard(hass, { printer: "dev-h3c" }), hass };
+  }
+
+  it("an empty slot shows its input's spool, and unloads the slot", async () => {
+    const { card, hass } = await bypassCard();
+    await showView(card, "Filament");
+    const row = findAll(card, ".unit .slot")[2];
+    expect(text(row?.querySelector(".slot-name") ?? null)).toBe("Generic TPU");
+    // Tool 3 holds the filament: Unload, sent for the AMS 3H's slot 3.
+    expect(text(row?.querySelector(".btn:not(.edit)") ?? null)).toBe("Entladen");
+    row?.querySelector<HTMLButtonElement>(".btn:not(.edit)")?.click();
+    await card.updateComplete;
+    await confirmDialog(card);
+    expect(hass.calls.at(-1)).toMatchObject({ service: "unload_filament", data: { entity_id: expect.stringContaining("ams_32_slot_3") } });
   });
 });
 

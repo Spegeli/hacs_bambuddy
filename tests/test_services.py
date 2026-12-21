@@ -23,6 +23,7 @@ from tests.conftest import (
     H3C,
     INTEGRATION,
     P1S,
+    P3C,
     X1C,
     ams_device,
     ams_uid,
@@ -38,6 +39,8 @@ from tests.conftest import (
     set_up,
     state_of,
     with_h3c,
+    with_p3c,
+    translations,
 )
 from tests.helpers import call_action, reload_entry, timed_out
 
@@ -342,6 +345,148 @@ async def test_only_an_ams_3h_slot_is_unloaded_alone(hass: HomeAssistant, bambud
     with pytest.raises(ServiceValidationError) as raised:
         await call_action(hass, "unload_filament", entity_id=entity_id(hass, "sensor", ams_uid(entry, 0, "slot_2", A1_MINI)))
     assert raised.value.translation_key == "unload_not_rack"
+
+
+def _p3c_slot(hass: HomeAssistant, entry: Any, number: int) -> str:
+    return entity_id(hass, "sensor", ams_uid(entry, 33, f"slot_{number}", P3C))
+
+
+def _ht_slot(hass: HomeAssistant, entry: Any) -> str:
+    """The AMS HT's slot on the P3C, by the unit's serial."""
+    serial = load_fixture("status_h2d.json")["ams"][1]["serial_number"]
+    return entity_id(hass, "sensor", f"{entry.entry_id}_p{printer_key(P3C)}_ams{serial}_slot_1")
+
+
+def _with_ams_ht(bambuddy_api: SimpleNamespace, rack_ams: bool = True) -> None:
+    """The P3C with an AMS HT (unit 128) holding a spool beside its AMS 3P (or in its place)."""
+    ht = {**load_fixture("status_h2d.json")["ams"][1]}
+    ht["tray"] = [{**ht["tray"][0], "tray_type": "PETG", "tray_sub_brands": "PETG HF", "exists": True}]
+    units = bambuddy_api.statuses[P3C]["ams"]
+    bambuddy_api.statuses[P3C]["ams"] = [*units, ht] if rack_ams else [ht]
+
+
+async def test_ams_3p_slot_unloads(hass: HomeAssistant, bambuddy_api: SimpleNamespace) -> None:
+    """Tool 2 holds filament by BamBuddy 1.4.0's in_hotend: slot 2 unloads tray 38."""
+    with_p3c(bambuddy_api)
+    entry = await set_up(hass, P3C)
+
+    await call_action(hass, "unload_filament", entity_id=_p3c_slot(hass, entry, 2))
+
+    bambuddy_api.unload_filament.assert_awaited_once_with(P3C, 38)
+
+
+async def test_ams_3p_slot_loads(hass: HomeAssistant, bambuddy_api: SimpleNamespace) -> None:
+    """Slot 4 holds PLA and its tool none: the load names tray 40."""
+    with_p3c(bambuddy_api)
+    entry = await set_up(hass, P3C)
+
+    await call_action(hass, "load_filament", entity_id=_p3c_slot(hass, entry, 4))
+
+    bambuddy_api.load_filament.assert_awaited_once_with(P3C, 40)
+
+
+async def test_slot_without_a_tool_refuses_to_load(hass: HomeAssistant, bambuddy_api: SimpleNamespace) -> None:
+    """The P3C ships with five PrintTools: a spool in slot 6 has no tool to go to."""
+    with_p3c(bambuddy_api)
+    tray = bambuddy_api.statuses[P3C]["ams"][0]["tray"][5]
+    tray.update({"tray_type": "PLA", "tray_sub_brands": "PLA Basic", "tray_color": "FFFFFFFF", "exists": True})
+    entry = await set_up(hass, P3C)
+
+    with pytest.raises(ServiceValidationError) as raised:
+        await call_action(hass, "load_filament", entity_id=_p3c_slot(hass, entry, 6))
+
+    assert (raised.value.translation_key, raised.value.translation_placeholders) == ("load_no_tool", {"slot": "6"})
+    bambuddy_api.load_filament.assert_not_awaited()
+
+
+async def test_a_tool_with_an_unknown_code_is_still_a_tool(hass: HomeAssistant, bambuddy_api: SimpleNamespace) -> None:
+    """The rack reports a tool at place 5 with a nozzle code the integration
+    cannot read: the slot is not refused for lack of a tool."""
+    with_p3c(bambuddy_api)
+    for tool in bambuddy_api.statuses[P3C]["nozzle_rack"]:
+        if tool["addr_id"] == 4:
+            tool["nozzle_type"] = "HZ01"
+    entry = await set_up(hass, P3C)
+
+    await call_action(hass, "load_filament", entity_id=_p3c_slot(hass, entry, 5))
+
+    bambuddy_api.load_filament.assert_awaited_once_with(P3C, 41)
+
+
+async def test_rack_printer_refuses_other_units(hass: HomeAssistant, bambuddy_api: SimpleNamespace) -> None:
+    """While its AMS 3P is reported, BamBuddy loads only its slots: an AMS
+    HT's slot and an input are refused before BamBuddy's 500 and 400."""
+    with_p3c(bambuddy_api)
+    _with_ams_ht(bambuddy_api)
+    bambuddy_api.statuses[P3C]["vt_tray"][-1].update({"tray_type": "PLA", "tray_sub_brands": "PLA Basic", "exists": True})
+    entry = await set_up(hass, P3C)
+
+    for slot in (_ht_slot(hass, entry), entity_id(hass, "sensor", printer_uid(entry, "external_1", P3C))):
+        with pytest.raises(ServiceValidationError) as raised:
+            await call_action(hass, "load_filament", entity_id=slot)
+        assert raised.value.translation_key == "load_rack_only"
+        assert raised.value.translation_placeholders == {"printer": "Bench", "unit": "AMS 3P"}
+    bambuddy_api.load_filament.assert_not_awaited()
+
+
+async def test_rack_printer_loads_other_units_without_its_rack_ams(hass: HomeAssistant, bambuddy_api: SimpleNamespace) -> None:
+    """Other units reported and no AMS 3P: BamBuddy loads them the normal way."""
+    with_p3c(bambuddy_api)
+    _with_ams_ht(bambuddy_api, rack_ams=False)
+    entry = await set_up(hass, P3C)
+
+    await call_action(hass, "load_filament", entity_id=_ht_slot(hass, entry))
+
+    bambuddy_api.load_filament.assert_awaited_once_with(P3C, 128)
+
+
+async def test_a_rack_printer_without_any_unit_refuses_an_input(hass: HomeAssistant, bambuddy_api: SimpleNamespace) -> None:
+    """No unit at all: BamBuddy's layout still has the rack unit, so an input is refused."""
+    with_p3c(bambuddy_api)
+    bambuddy_api.statuses[P3C]["ams"] = []
+    bambuddy_api.statuses[P3C]["vt_tray"][-1].update({"tray_type": "PLA", "tray_sub_brands": "PLA Basic", "exists": True})
+    entry = await set_up(hass, P3C)
+
+    with pytest.raises(ServiceValidationError) as raised:
+        await call_action(hass, "load_filament", entity_id=entity_id(hass, "sensor", printer_uid(entry, "external_1", P3C)))
+
+    assert (raised.value.translation_key, raised.value.translation_placeholders) == (
+        "load_rack_only", {"printer": "Bench", "unit": "AMS 3P"}
+    )
+
+
+@pytest.mark.parametrize(("tray_now", "refused"), [(128, True), (252, True), (39, False), (255, False), (None, False)])
+async def test_device_unload_on_a_rack_printer(
+    hass: HomeAssistant, bambuddy_api: SimpleNamespace, tray_now: int | None, refused: bool
+) -> None:
+    """The active slot's unload: refused for another unit's slot or an input
+    while the AMS 3P is reported; a rack slot or nothing goes to BamBuddy."""
+    with_p3c(bambuddy_api)
+    _with_ams_ht(bambuddy_api)
+    bambuddy_api.statuses[P3C]["tray_now"] = tray_now
+    entry = await set_up(hass, P3C)
+    device = printer_device_id(hass, entry, P3C)
+
+    if refused:
+        with pytest.raises(ServiceValidationError) as raised:
+            await call_action(hass, "unload_filament", device_id=device)
+        assert raised.value.translation_key == "load_rack_only"
+        bambuddy_api.unload_filament.assert_not_awaited()
+    else:
+        await call_action(hass, "unload_filament", device_id=device)
+        bambuddy_api.unload_filament.assert_awaited_once_with(P3C)
+
+
+async def test_unload_not_rack_names_both(hass: HomeAssistant, bambuddy_api: SimpleNamespace) -> None:
+    entry = await set_up(hass, A1_MINI)
+
+    with pytest.raises(ServiceValidationError) as raised:
+        await call_action(hass, "unload_filament", entity_id=entity_id(hass, "sensor", ams_uid(entry, 0, "slot_2", A1_MINI)))
+
+    assert str(raised.value) == "Unloading a single slot works only on an AMS 3H or AMS 3P"
+    assert translations("de")["exceptions"]["unload_not_rack"]["message"] == (
+        "Ein einzelnes Fach entladen geht nur beim AMS 3H und AMS 3P."
+    )
 
 
 async def test_unloading_device_and_slot_must_be_one_printer(hass: HomeAssistant, bambuddy_api: SimpleNamespace) -> None:

@@ -1,15 +1,15 @@
 /**
- * The H3C's nine PrintTools: each a sensor of the integration (its print
- * time, its nozzle and what feeds it as attributes), the one on the
- * toolhead a sensor of its own. The Status block shows them as tiles, a
- * tile opens a dialog of the tool; the Filament tab's AMS 3H slots unload
- * their own tool.
+ * A tool rack's PrintTools (the H3C's nine, the P3C's seven): each a sensor
+ * of the integration (its print time, its nozzle and what feeds it as
+ * attributes), the one on the toolhead a sensor of its own. The Status
+ * block shows them as tiles, a tile opens a dialog of the tool; the
+ * Filament tab's rack AMS slots load and unload their own tool.
  */
 import { html, nothing, type TemplateResult } from "lit";
 
 import { formatNumber, minutesOf, needsOutline, stateOf } from "./format";
 import { t } from "./i18n";
-import { AMS_3H, inputNumber, slotOf, type CardContext } from "./parts";
+import { RACK_SIZE, inputNumber, isRackAms, slotOf, type CardContext } from "./parts";
 import type { AmsRefs, Hass } from "./types";
 
 export interface ToolInfo {
@@ -31,9 +31,17 @@ export interface ToolInfo {
   fedBy?: "ams" | "external";
 }
 
-export const TOOL_NUMBERS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
+/** The rack's places, 1 to its size; a rack the card does not know runs
+ * to the highest tool sensor. */
+export function toolNumbers(ctx: CardContext): number[] {
+  const size = RACK_SIZE[ctx.refs.model] ?? ctx.refs.tools.reduce((top, entityId, index) => (entityId ? index + 1 : top), 0);
+  return Array.from({ length: size }, (_, index) => index + 1);
+}
 
-/** Whether the printer has the tool rack (the H3C): any tool sensor. */
+/** The reported rack AMS (the AMS 3H, the AMS 3P), if any. */
+const rackUnit = (ctx: CardContext): AmsRefs | undefined => ctx.ams.find((unit) => isRackAms(unit.model));
+
+/** Whether the printer has the tool rack (the H3C, the P3C): any tool sensor. */
 export const hasTools = (ctx: CardContext): boolean => ctx.refs.tools.some((entityId) => entityId !== undefined);
 
 export function toolInfo(ctx: CardContext, number: number): ToolInfo | undefined {
@@ -89,20 +97,23 @@ export const toolHours = (hass: Hass, hours: number): string => `${formatNumber(
 const inputOf = (ctx: CardContext, number: number): string | undefined =>
   ctx.refs.inputs ? ctx.refs.externalSpools.find((entityId) => inputNumber(ctx.hass, entityId) === number) : undefined;
 
-/** The place that feeds a tool: its AMS 3H slot while the AMS is reported, else its input. */
+/** The place that feeds a tool: its rack AMS slot while the AMS is reported, else its input. */
 function feedOf(ctx: CardContext, tool: ToolInfo): string | undefined {
-  const unit = ctx.ams.find((ams) => ams.model === AMS_3H);
+  const unit = rackUnit(ctx);
   if (tool.fedBy !== "external" && unit) return spoolPlace(ctx, unit, tool.number - 1);
   return inputOf(ctx, tool.number);
 }
 
-/** Where the spool of an AMS 3H slot's tool is reported: the slot -- but
- * the 2.85 mm TPU tool's spool goes through the slot's bypass feed, and the
- * printer reports it on the tool's external input. */
+/** Where the spool of a rack AMS slot's tool is reported: the slot -- but
+ * a spool fed through the tool's bypass inlet is reported on the tool's
+ * external input: always for the 2.85 mm TPU tool, for any other tool
+ * while its slot reads empty and the input holds a spool. */
 export function spoolPlace(ctx: CardContext, unit: AmsRefs, index: number): string {
   const slot = unit.slots[index] as string;
-  if (unit.model !== AMS_3H || !isTpu285(toolInfo(ctx, index + 1))) return slot;
-  return inputOf(ctx, index + 1) ?? slot;
+  const input = isRackAms(unit.model) ? inputOf(ctx, index + 1) : undefined;
+  if (!input) return slot;
+  if (isTpu285(toolInfo(ctx, index + 1))) return input;
+  return slotOf(ctx.hass, slot).empty && !slotOf(ctx.hass, input).empty ? input : slot;
 }
 
 /** A tile's colour: the filament of the place that feeds it; where that
@@ -128,11 +139,12 @@ function tileText(hass: Hass, tool: ToolInfo): string {
     .join(" · ");
 }
 
-/** The Status block: the nine tools in a row, the one on the toolhead outlined. */
+/** The Status block: the rack's tools in a row, the one on the toolhead outlined. */
 export function toolsBlock(ctx: CardContext): TemplateResult | typeof nothing {
   if (!hasTools(ctx)) return nothing;
   const { hass } = ctx;
-  const tiles = TOOL_NUMBERS.map((number) => {
+  const numbers = toolNumbers(ctx);
+  const tiles = numbers.map((number) => {
     const tool = toolInfo(ctx, number);
     if (!tool?.known) {
       const said = t(hass, "tool_missing", { n: number });
@@ -160,7 +172,7 @@ export function toolsBlock(ctx: CardContext): TemplateResult | typeof nothing {
   });
   return html`<section class="tools" aria-labelledby="tools-title">
     <div class="tools-head"><span class="section-label" id="tools-title">${t(hass, "block_tools")}</span></div>
-    <div class="tool-tiles">${tiles}</div>
+    <div class="tool-tiles ${numbers.length === 7 ? "seven" : ""}">${tiles}</div>
   </section>`;
 }
 
@@ -171,7 +183,8 @@ export function toolContent(ctx: CardContext, number: number): TemplateResult {
   const row = (label: string, value: string | undefined): TemplateResult | typeof nothing =>
     value ? html`<div class="spec-row"><span class="spec-label">${label}</span><span class="spec-value">${value}</span></div>` : nothing;
   const size = tool ? filamentSize(hass, tool) : undefined;
-  const fed = tool?.fedBy === "external" || !ctx.ams.some((unit) => unit.model === AMS_3H) ? t(hass, "input_place", { number }) : t(hass, "tool_fed_ams", { n: number });
+  const unit = rackUnit(ctx);
+  const fed = tool?.fedBy === "external" || !unit ? t(hass, "input_place", { number }) : t(hass, "tool_fed_ams", { unit: unit.model, n: number });
   return html`<h2 id="dlg-title">${t(hass, "tool_name", { n: number })}</h2>
     <div class="spec">
       ${tool ? row(t(hass, "info_nozzle"), nozzleWords(hass, tool) || undefined) : nothing}
@@ -182,21 +195,24 @@ export function toolContent(ctx: CardContext, number: number): TemplateResult {
     </div>`;
 }
 
-/** The tool an AMS 3H slot or an input feeds; undefined for any other slot or printer. */
+/** The tool a rack AMS slot or an input feeds; undefined for any other slot or printer. */
 export function slotTool(ctx: CardContext, entityId: string): ToolInfo | undefined {
   if (!hasTools(ctx)) return undefined;
-  const unit = ctx.ams.find((ams) => ams.model === AMS_3H && ams.slots.includes(entityId));
+  const unit = ctx.ams.find((ams) => isRackAms(ams.model) && ams.slots.includes(entityId));
   if (unit) return toolInfo(ctx, unit.slots.indexOf(entityId) + 1);
   const number = ctx.refs.inputs && ctx.refs.externalSpools.includes(entityId) ? inputNumber(ctx.hass, entityId) : undefined;
   return number === undefined ? undefined : toolInfo(ctx, number);
 }
 
-/** The printer information's nozzle row on the H3C: one line where all
- * nine are alike, else a line per place the rack reports. */
+/** The printer information's nozzle row on a rack printer: one line
+ * "5 × …" where every tool the rack reports is alike, else a line per
+ * place the rack reports. */
 export function toolLines(ctx: CardContext): string[] {
-  const known = TOOL_NUMBERS.map((number) => toolInfo(ctx, number)).filter((tool): tool is ToolInfo => tool?.known === true);
+  const known = toolNumbers(ctx)
+    .map((number) => toolInfo(ctx, number))
+    .filter((tool): tool is ToolInfo => tool?.known === true);
   const lines = known.map((tool) => toolLine(ctx.hass, tool));
-  if (known.length === TOOL_NUMBERS.length && new Set(lines).size === 1) return [t(ctx.hass, "tool_count", { count: known.length, line: lines[0] as string })];
+  if (new Set(lines).size === 1) return [t(ctx.hass, "tool_count", { count: known.length, line: lines[0] as string })];
   return known.map((tool, index) => `${tool.number}: ${lines[index]}`);
 }
 

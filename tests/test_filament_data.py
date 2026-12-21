@@ -1,4 +1,4 @@
-"""The shipped filament list, as Bambu Studio 02.09.01.70's profiles hold it
+"""The shipped filament list, as Bambu Studio 02.09.02.65's profiles hold it
 (and as the printers' own screens and his A1 showed it)."""
 from __future__ import annotations
 
@@ -31,13 +31,15 @@ def test_what_bambu_studio_sends() -> None:
     assert filaments["GFG96"]["setting_id"] == "GFSG96_04"
 
 
-@pytest.mark.parametrize(("model", "count"), [("A1", 87), ("A1 MINI", 63), ("P1S", 97), ("X1C", 97), ("H2S", 85), ("H2C", 78), ("H3C", 75)])
+@pytest.mark.parametrize(("model", "count"), [("A1", 87), ("A1 MINI", 63), ("P1S", 97), ("X1C", 97), ("H2S", 85), ("H2C", 78), ("H3C", 75), ("P3C", 72)])
 def test_the_offer_per_model_at_04(model: str, count: int) -> None:
     assert len(DATA["printers"][model]["0.4"]["ids"]) == count
 
 
 def test_every_model_bambu_studio_knows() -> None:
-    assert set(DATA["printers"]) == {"A1", "A1 MINI", "A2L", "P1P", "P1S", "P2S", "X1", "X1C", "X1E", "X2D", "H2D", "H2D PRO", "H2C", "H2S", "H3C"}
+    assert set(DATA["printers"]) == {
+        "A1", "A1 MINI", "A2L", "P1P", "P1S", "P2S", "X1", "X1C", "X1E", "X2D", "H2D", "H2D PRO", "H2C", "H2S", "H3C", "P3C"
+    }  # fmt: skip
 
 
 def test_the_a1_mini_has_no_abs_and_the_p2s_two_vendors() -> None:
@@ -64,5 +66,5 @@ def test_bambu_studios_order() -> None:
 
 def test_the_source() -> None:
     assert DATA["source"] == {"repository": "https://github.com/bambulab/BambuStudio",
-                              "commit": "56a57d00a591360cf41bf21383915ee5bf357be5",
-                              "profiles": "02.09.00.74", "licence": "AGPL-3.0"}  # fmt: skip
+                              "commit": "7aff212e8ab491fb29065973e65de5e5fe0918b8",
+                              "profiles": "02.09.00.89", "licence": "AGPL-3.0"}  # fmt: skip

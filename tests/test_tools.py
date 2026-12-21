@@ -111,3 +111,54 @@ def test_has_tool_rack_by_model() -> None:
     assert has_tool_rack(_h3c(None))
     assert not has_tool_rack(_h3c(RACKS["idle"], model="H2C"))
     assert not has_tool_rack(_h3c(None, model="X1C"))
+
+
+def _p3c(**status: object) -> PrinterData:
+    """BamBuddy 1.4.0's P3C: tools 1-3 hold filament by `in_hotend` (stat 0), 4 and 5 none."""
+    fixtures = Path(__file__).parent / "fixtures"
+    info = json.loads((fixtures / "printers_p3c.json").read_text(encoding="utf-8"))[0]
+    found = json.loads((fixtures / "status_p3c.json").read_text(encoding="utf-8"))
+    return PrinterData(info=info, status={**found, **status})
+
+
+def test_in_hotend_counts_as_filament() -> None:
+    """BamBuddy 1.4.0 says which rack slot's tool holds filament (`in_hotend`):
+    it counts as the stat bit does."""
+    found = tools(_p3c())
+    assert sorted(found) == [1, 2, 3, 4, 5]
+    assert [number for number, tool in sorted(found.items()) if tool.has_filament] == [1, 2, 3]
+    assert mounted_tool(_p3c()) == 4
+
+
+def test_in_hotend_counts_only_on_the_tool_s_own_rack_slot() -> None:
+    """Another unit's `in_hotend` (BamBuddy sends None there) tells nothing."""
+    data = _p3c()
+    for tray in data.status["ams"][0]["tray"]:
+        tray["in_hotend"] = False
+    ht = {"id": 128, "ams_type": 4, "tray": [{"id": 0, "tray_type": "PLA", "in_hotend": True}]}
+    data.status["ams"] = [*data.status["ams"], ht]
+    assert not any(tool.has_filament for tool in tools(data).values())
+
+
+def test_h3c_without_in_hotend_reads_the_stat_bit() -> None:
+    """BamBuddy 1.3.x sends no `in_hotend`: the stat bit alone, as before."""
+    status = json.loads((Path(__file__).parent / "fixtures" / "status_h3c.json").read_text(encoding="utf-8"))
+    status["nozzle_rack"] = RACKS["idle"]
+    data = PrinterData(info={"model": "H3C"}, status=status)
+    assert [number for number, tool in sorted(tools(data).items()) if tool.has_filament] == [1, 2, 5, 6, 9]
+
+
+def test_the_h3c_s_in_hotend_adds_to_the_stat_bit() -> None:
+    """An AMS 3H slot BamBuddy 1.4.0 calls in the hotend: its tool holds filament."""
+    status = json.loads((Path(__file__).parent / "fixtures" / "status_h3c.json").read_text(encoding="utf-8"))
+    status["nozzle_rack"] = RACKS["idle"]
+    status["ams"][0]["tray"][2]["in_hotend"] = True
+    data = PrinterData(info={"model": "H3C"}, status=status)
+    assert [number for number, tool in sorted(tools(data).items()) if tool.has_filament] == [1, 2, 3, 5, 6, 9]
+
+
+def test_a_p3c_has_no_eighth_place() -> None:
+    """A rack entry beyond the P3C's seven places is left out."""
+    data = _p3c()
+    data.status["nozzle_rack"] = [*data.status["nozzle_rack"], {**data.status["nozzle_rack"][0], "id": 23, "addr_id": 7}]
+    assert 8 not in tools(data)

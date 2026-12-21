@@ -44,7 +44,7 @@ class Slot:
     slot or an external spool, the nozzles it feeds (0 the right or only
     one, 1 the left; both on the filament track switch), their BamBuddy
     nozzle codes ("HS01"), the AMS unit's type as Bambu Studio counts it
-    (`ams_type`: 5 the A2L's AMS Lite, 6 the AMS 3H; None for the others and
+    (`ams_type`: 5 the A2L's AMS Lite, 6 the AMS 3H, 7 the AMS 3P; None for the others and
     an external spool), and each nozzle's diameter (`diameters`)."""
 
     model: str | None
@@ -56,7 +56,7 @@ class Slot:
     # Each nozzle's diameter as Bambu Studio offers by (`diameter`): the X2D's
     # rule for its filament track switch asks every nozzle the slot reaches.
     diameters: Mapping[int, str] | None = None
-    # An AMS 3H slot before a TPU285 tool (the H3C): the AMS's TPU refusal
+    # A rack AMS slot before a TPU285 tool (the H3C, the P3C): the AMS's TPU refusal
     # gives way to the tool's own rule (only the 2.85 mm TPUs).
     tpu_285_tool: bool = False
 
@@ -84,9 +84,9 @@ _H2D_FAMILY = frozenset({"H2D", "H2D PRO"})
 _NOZZLE_CODE = re.compile(r"^[A-Z]([A-Z])\d{2}(?:-[\d.]+)?$")
 _FLOW = {"S": "standard", "A": "standard", "X": "standard", "H": "high", "E": "high", "B": "e3d", "U": "tpu", "T": "tpu285"}
 # What an AMS takes, by Bambu Studio's AMS type: TPU only in the A2L's AMS
-# Lite (5) and the AMS-B (7); Bambu's PET-CF, PA6-CF and PPS-CF not in types
-# 1-5 (an unknown type counts as one of them), Bambu's PPA-CF in none but the
-# AMS-B.
+# Lite (5) and the P3C's AMS 3P (7); Bambu's PET-CF, PA6-CF and PPS-CF not in
+# types 1-5 (an unknown type counts as one of them), Bambu's PPA-CF in none
+# but the AMS 3P.
 _TPU_AMS_TYPES = frozenset({5, 7})
 _BAMBU_CF = frozenset({"PET-CF", "PA6-CF", "PPS-CF"})
 _CF_AMS_TYPES = frozenset({6, 7})

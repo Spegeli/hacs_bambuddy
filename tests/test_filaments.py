@@ -261,3 +261,32 @@ def test_a_tpu_285_tool_s_ams_slot_takes_its_tpu() -> None:
     assert refusal("GFU06", slot) is None
     assert refusal("GFL99", slot) == "filament_not_for_nozzle"
     assert refusal("GFU97", H3C_AMS) is not None
+
+
+P3C_AMS = Slot("P3C", "0.4", ams=True, extruders=frozenset({0}), nozzle_types={0: "HS01"}, ams_type=7)
+
+
+def _ids(slot: Slot) -> set[str]:
+    return {item.id for _, items in offer(slot) for item in items}
+
+
+def test_p3c_ams_3p_takes_tpu() -> None:
+    """Bambu Studio 02.09.02.65 refuses TPU in AMS types 1-4 and 6, not 7:
+    the AMS 3P takes it, and Bambu's PPA-CF, which only the AMS 3H refuses."""
+    assert refusal("GFU99", P3C_AMS) is None
+    assert refusal("GFN06", P3C_AMS) is None
+    assert {"GFU99", "GFN06"} <= _ids(P3C_AMS)
+
+
+def test_p3c_has_its_own_profiles() -> None:
+    """The P3C's own presets (@BBL P3C) offer it Bambu PLA Basic at every
+    nozzle; its TPU285 tool's 2.85 mm TPU at 0.4, 0.6 and 0.8, not 0.2."""
+    for size in ("0.2", "0.4", "0.6", "0.8"):
+        assert "GFA00" in _ids(replace(P3C_AMS, diameter=size))
+    # A known model, not every model's union: the P3C has no PPS presets,
+    # which the H3C has, and Generic TPU no 0.2 mm one.
+    assert not _ids(P3C_AMS) & {"GFT02", "GFT97", "GFT98"}
+    assert "GFU99" not in _ids(replace(P3C_AMS, diameter="0.2"))
+    tool = replace(P3C_AMS, nozzle_types={0: "HT01"}, tpu_285_tool=True)
+    assert _ids(tool) == {"GFU06", "GFU97"}
+    assert not _ids(replace(tool, diameter="0.2")) & {"GFU06", "GFU97"}

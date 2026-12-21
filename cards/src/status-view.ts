@@ -29,6 +29,7 @@ import { dryingZone, dryingZoneSlots, zoneReadings,
   actionButton,
   activeNozzleIndex,
   AMS_3H,
+  AMS_3P,
   AMS_HT,
   inputNumber,
   amsActivity,
@@ -306,11 +307,12 @@ function amsStrip(ctx: CardContext): TemplateResult | typeof nothing {
         humidity: numericState(hass, unit.humidity),
         temperature: numericState(hass, unit.temperature),
         temperatureUnit: temperatureUnit(hass, unit.temperature),
-        // The 2.85 mm TPU tool's slot: its input's spool.
+        // A spool fed through a tool's bypass inlet: its input's spool.
         slots: unit.slots.map((_, index) => spoolPlace(ctx, unit, index)),
         fill: unit.model === AMS_HT,
         ht: unit.model === AMS_HT,
-        nine: unit.model === AMS_3H,
+        // A rack AMS's slots: the AMS 3H's nine, the AMS 3P's seven.
+        rack: unit.model === AMS_3H ? "nine" : unit.model === AMS_3P ? "seven" : "",
         sides: false,
         // The AMS 3H while its zone dries: the zone's slots and readings.
         zone: dryingZoneSlots(hass, unit),
@@ -330,7 +332,7 @@ function amsStrip(ctx: CardContext): TemplateResult | typeof nothing {
             slots: spools,
             fill: true,
             ht: false,
-            nine: false,
+            rack: "",
             sides: twoSpools,
             zone: [] as number[],
             zoneText: undefined,
@@ -344,7 +346,7 @@ function amsStrip(ctx: CardContext): TemplateResult | typeof nothing {
   const fill = groups.filter((group) => group.fill);
   // Two external spools: left and right, in that order.
   const sides = twoSpools ? [t(hass, "side_left_short"), t(hass, "side_right_short")] : [];
-  // An H3C's inputs by their tool's number, two external spools by their side.
+  // A rack printer's inputs by their tool's number, two external spools by their side.
   const sideOf = (entityId: string): string | undefined =>
     refs.inputs && refs.externalSpools.includes(entityId) ? String(inputNumber(hass, entityId)) : sides[refs.externalSpools.indexOf(entityId)];
   // A screen reader hears what the strip shows -- each slot as its title
@@ -411,7 +413,7 @@ function amsStrip(ctx: CardContext): TemplateResult | typeof nothing {
                 ${zoneEnv(group)}
               </span>`}
         </span>
-        <span class="ams-slots ${group.nine ? "nine" : ""}">
+        <span class="ams-slots ${group.rack}">
           ${group.slots.map((entityId, index) => {
             const slot = slotOf(hass, entityId);
             const zoned = group.zone.includes(index + 1);

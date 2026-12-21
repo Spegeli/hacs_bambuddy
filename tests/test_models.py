@@ -2,6 +2,8 @@
 what each model has -- read from BamBuddy's status, without Home Assistant."""
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -12,6 +14,7 @@ from custom_components.bambuddy.models import (
     PrinterData,
     active_tray,
     AMS_MODELS,
+    ams_label,
     ams_letter,
     ams_model,
     ams_object_id,
@@ -19,16 +22,23 @@ from custom_components.bambuddy.models import (
     ams_name,
     ams_number,
     by_code,
+    can_dry,
     camera_max_fps,
     chamber_heats,
     detectors,
     display_model,
+    external_count,
     find_tray,
     heater_max,
+    is_rack_ams,
+    model_key,
     nozzle_type,
     printer_name,
     print_stage,
     print_status,
+    rack_ams_model,
+    rack_only,
+    rack_places,
     round_ten,
     short_name,
     slot_attributes,
@@ -698,6 +708,7 @@ _CODES = {
     "BL-P001": "X1C", "BL-P002": "X1", "BL-P003": "X1E", "C13": "X1E", "C11": "P1P", "C12": "P1S", "N7": "P2S",
     "N6": "X2D", "N9": "A2L", "A11": "A1", "A12": "A1 Mini", "N1": "A1 Mini", "N2S": "A1", "A04": "A1 Mini",
     "O1D": "H2D", "O1E": "H2D Pro", "O2D": "H2D Pro", "O1C": "H2C", "O1C2": "H2C", "O1S": "H2S", "N10": "H3C",
+    "N11": "P3C",
 }
 
 
@@ -753,6 +764,7 @@ def test_which_printers_have_a_chamber(model: str, enclosed: bool) -> None:
         ("H2C", 350, 120),
         ("H2S", 350, 120),
         ("H3C", 350, 120),
+        ("P3C", 300, 110),
         # A model nobody knows: BamBuddy's limits alone.
         ("", None, None),
         ("Z9", None, None),
@@ -841,3 +853,80 @@ def test_a_code_is_looked_up_as_the_table_has_it() -> None:
     assert by_code(table, True) == "a"
     assert by_code(table, "1") is None
     assert by_code(table, None) is None
+
+
+_FIXTURES = Path(__file__).parent / "fixtures"
+
+
+def _p3c(**status: Any) -> PrinterData:
+    """BamBuddy 1.4.0's P3C (tests/fixtures/status_p3c.json): an AMS 3P, five
+    PrintTools at places 1-5, the one of place 4 on the toolhead."""
+    info = json.loads((_FIXTURES / "printers_p3c.json").read_text(encoding="utf-8"))[0]
+    found = json.loads((_FIXTURES / "status_p3c.json").read_text(encoding="utf-8"))
+    return PrinterData(info=info, status={**found, **status})
+
+
+def test_the_p3c_is_known() -> None:
+    """The P3C as Bambu Studio's N11.json and BamBuddy 1.4.0 have it: the
+    H3C's door, airduct, USB drive, exhaust fan and detectors, its own heat
+    limits, an RTSP camera, no chamber heater, no swapped fans."""
+    p3c = _p3c()
+    assert (display_model("N11"), model_key("N11")) == ("P3C", "P3C")
+    assert (p3c.has_door(), p3c.has_airduct(), p3c.stores_on_usb(), p3c.has_exhaust_fan(), p3c.has_ethernet()) == (
+        True, True, True, True, False
+    )
+    assert detectors(p3c) == ["buildplate_marker_detector", "spaghetti_detector", "pileup_detector", "clump_detector"]
+    assert (heater_max("P3C", "nozzle"), heater_max("P3C", "bed")) == (300, 110)
+    assert camera_max_fps({"model": "P3C"}) == camera_max_fps({"model": "N11"}) == 30
+    assert ventilation_fans(p3c) == ventilation_fans(_printer({}, "H3C"))
+    assert not p3c.swapped_aux_fans()
+    assert not p3c.has_chamber_heater()
+    assert not can_dry(p3c.ams_units[0], p3c)
+
+
+def test_rack_places() -> None:
+    """The PrintTools a model's rack holds: nine on the H3C, seven on the P3C."""
+    assert (rack_places("H3C"), rack_places("P3C"), rack_places("N11"), rack_places("X1C"), rack_places(None)) == (
+        9, 7, 7, 0, 0
+    )
+    assert (external_count("P3C"), external_count("H3C")) == (7, 9)
+    assert (rack_ams_model("H3C"), rack_ams_model("P3C"), rack_ams_model("X1C")) == ("AMS 3H", "AMS 3P", None)
+
+
+@pytest.mark.parametrize(
+    "unit",
+    [{"id": 33, "module_type": "n11a"}, {"id": 0, "module_type": "", "ams_type": 7}, {"id": 33}],
+)
+def test_the_ams_3p_is_its_own_model(unit: dict[str, Any]) -> None:
+    """The AMS 3P by BamBuddy 1.4.0's module, its type 7, or its place 33 alone."""
+    assert ams_model(unit, _printer({}, "P3C")) == "AMS 3P"
+    assert is_rack_ams(unit, _printer({}, "P3C"))
+
+
+def test_the_ams_3p_s_place() -> None:
+    unit = {"id": 33}
+    assert "AMS 3P" in AMS_MODELS
+    assert (ams_label(33), ams_letter(33), ams_number(33)) == ("AMS 3P", None, 1)
+    assert (tray_id(unit, 0), tray_id(unit, 6)) == (37, 43)
+    assert ams_type_by_place(unit) and ams_type_by_place({"id": 0, "ams_type": 7})
+    assert not is_rack_ams({"id": 128}, _printer({}, "P3C"))
+
+
+def test_ams_3p_object_id() -> None:
+    assert ams_object_id("AMS 3P", "33100000000007", 33, "SN3P0000000001", "humidity") == "ams_3p_sn3p0000000001_humidity"
+    assert ams_object_id("AMS 3P", "33100000000007", 33, None, "humidity") == "ams_3p_33100000000007_humidity"
+
+
+def test_rack_only() -> None:
+    """BamBuddy loads only rack slots while its layout has a rack unit: a rack
+    AMS reported, or no unit at all on a rack printer (bambu_mqtt.py 8857)."""
+    assert rack_only(_p3c())
+    assert rack_only(_p3c(ams=[]))
+    assert not rack_only(_p3c(ams=[{"id": 128, "ams_type": 4, "tray": [{"id": 0}]}]))
+    assert not rack_only(_printer({"ams": []}, "X1C"))
+
+
+def test_input_on_toolhead_on_the_p3c() -> None:
+    """The P3C fed from an input: the tool on its toolhead (place 4) takes input 252."""
+    feeding = {"0": {"ams_id": 254, "slot_id": 0, "has_filament": True}}
+    assert active_tray(_p3c(extruder_slots=feeding)) == 252

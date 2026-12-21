@@ -221,11 +221,12 @@ export interface PrinterRefs {
   activeFilament?: string;
   /** One external spool, or the left and the right one. */
   externalSpools: string[];
-  /** The H3C's nine external inputs, one per tool, in the tools' order
-   * (`externalSpools` holds them): named by their number. */
+  /** A rack printer's external inputs (the H3C's nine, the P3C's seven),
+   * one per tool, in the tools' order (`externalSpools` holds them): named
+   * by their number. */
   inputs: boolean;
-  /** The H3C's nine PrintTools in their order, a tool without its sensor
-   * keeping its place; all undefined on other printers. */
+  /** A rack's PrintTools in their order (places 1-9), a tool without its
+   * sensor keeping its place; all undefined on other printers. */
   tools: (string | undefined)[];
   online?: string;
   plateClearNeeded?: string;

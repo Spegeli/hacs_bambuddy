@@ -127,7 +127,7 @@ export interface CardContext {
   checkConnection: () => void;
   /** Opens the switch-off's settings; opened from the plugs dialog, they go back to it. */
   openAutoOff: () => void;
-  /** Opens one of the H3C's PrintTools: what it is. */
+  /** Opens one of a rack's PrintTools: what it is. */
   openTool: (number: number) => void;
   /** Opens BamBuddy's print queue for the printer. */
   openQueue: () => void;
@@ -435,8 +435,25 @@ export const AMS_HT = "AMS HT";
 export const AMS_2_PRO = "AMS 2 Pro";
 export const AMS_LITE = "AMS Lite";
 export const AMS_3H = "AMS 3H";
+export const AMS_3P = "AMS 3P";
 
-/** An H3C input's number, the tool it feeds: its sensor's `slot` (the list
+/** The AMS units that feed a tool rack's PrintTools, one per slot: the
+ * H3C's AMS 3H and the P3C's AMS 3P. */
+export const isRackAms = (model: string | undefined): boolean => model === AMS_3H || model === AMS_3P;
+
+/** The places of a printer's tool rack, by model. */
+export const RACK_SIZE: Readonly<Record<string, number>> = { H3C: 9, P3C: 7 };
+
+/** A printer with a tool rack. */
+export const isRackModel = (model: string | undefined): boolean => model !== undefined && model in RACK_SIZE;
+
+/** BamBuddy loads and unloads only the rack AMS's slots on a rack printer,
+ * while a rack AMS is reported or no unit at all: never another unit or an
+ * external input then. */
+export const rackOnly = (ctx: Pick<CardContext, "refs" | "ams">): boolean =>
+  isRackModel(ctx.refs.model) && (ctx.ams.length === 0 || ctx.ams.some((unit) => isRackAms(unit.model)));
+
+/** A rack printer's input number, the tool it feeds: its sensor's `slot` (the list
  * leaves out inputs the user disabled, so not their place in it). */
 export const inputNumber = (hass: Hass, entityId: string): number => numberAttribute(hass, entityId, "slot") ?? 0;
 
@@ -684,11 +701,11 @@ export function slotTitle(hass: Hass, slot: Slot): string {
 export function shownExternalSpools(ctx: CardContext): string[] {
   const { hass, refs } = ctx;
   const feeds = (entityId: string): boolean => slotOf(hass, entityId).active || ctx.jobSpools?.has(entityId) === true;
-  // An H3C's inputs: beside its AMS 3H none -- they keep what they held
-  // while the AMS 3H was not detected --, else those that feed or hold a spool.
+  // A rack printer's inputs: beside its rack AMS none -- they keep what
+  // they held while it was not detected --, else those that feed or hold a spool.
   if (refs.inputs) {
-    // Beside a detected AMS 3H none: its slots take the settings.
-    if (ctx.ams.some((unit) => unit.model === AMS_3H)) return [];
+    // Beside a detected rack AMS none: its slots take the settings.
+    if (ctx.ams.some((unit) => isRackAms(unit.model))) return [];
     return refs.externalSpools.filter((entityId) => feeds(entityId) || (ctx.ams.length === 0 && !slotOf(hass, entityId).empty));
   }
   if (ctx.settings.externalSpool || ctx.ams.length === 0) return refs.externalSpools;

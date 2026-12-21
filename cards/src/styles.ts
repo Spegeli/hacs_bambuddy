@@ -1678,7 +1678,23 @@ export const cardStyles = css`
       column-gap: 6px;
     }
   }
-  /* The H3C's nine PrintTools: a tile each, the one on the toolhead outlined. */
+  /* The AMS 3P's seven colours: four a row, then three. */
+  .ams-slots.seven {
+    display: grid;
+    grid-template-columns: repeat(4, auto);
+    justify-content: start;
+  }
+  /* Its seven in a row where they stay inside the strip, clear of its
+     chevron: from 318 px, short or long material names alike (the layout
+     scan, 2026-12-21). */
+  @container (min-width: 320px) {
+    .ams-slots.seven {
+      grid-template-columns: repeat(7, auto);
+      column-gap: 6px;
+    }
+  }
+  /* A rack's PrintTools (the H3C's nine, the P3C's seven): a tile each, the
+     one on the toolhead outlined. */
   .tools {
     display: grid;
     gap: 8px;
@@ -1687,6 +1703,9 @@ export const cardStyles = css`
     display: grid;
     grid-template-columns: repeat(9, minmax(0, 1fr));
     gap: 4px;
+  }
+  .tool-tiles.seven {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
   }
   .tool-tile {
     display: grid;
@@ -4063,9 +4082,12 @@ export const cardStyles = css`
      go to the bottom, clear of the gear and the close button (chips are
      never cut). */
   @container (max-width: 260px) {
-    /* The nine PrintTools in rows of five and four. */
+    /* The nine PrintTools in rows of five and four, the seven in four and three. */
     .tool-tiles {
       grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+    .tool-tiles.seven {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
     }
     .live-tags {
       top: auto;
@@ -4178,7 +4200,8 @@ export const cardStyles = css`
       grid-template-columns: repeat(2, auto);
       justify-content: start;
     }
-    .ams-slots.nine {
+    .ams-slots.nine,
+    .ams-slots.seven {
       grid-template-columns: repeat(3, auto);
     }
     button.ams-strip {

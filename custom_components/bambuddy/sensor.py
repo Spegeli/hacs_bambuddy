@@ -67,6 +67,7 @@ from .models import (
     hms_answers,
     input_tool,
     input_tray,
+    is_rack_ams,
     maintenance_state,
     maintenance_task,
     mounted_tool,
@@ -75,11 +76,13 @@ from .models import (
     part_id,
     print_stage,
     print_status,
+    rack_places,
     slot_attributes,
     slot_state,
     tray_empty,
     tray_id,
     tray_label,
+    tool_places,
     tools,
     unit_extruder,
 )
@@ -107,6 +110,8 @@ class BamBuddyPrinterSensorDescription(SensorEntityDescription):
     available_fn: Callable[[PrinterData], bool] = lambda _: True
     # Whether the entity is on at first, from what the printer reports then.
     enabled_fn: Callable[[PrinterData], bool] = lambda _: True
+    # An enum's options by the printer (the places of its rack).
+    options_fn: Callable[[PrinterData], list[str]] | None = None
 
 
 def _stat(key: str) -> Callable[[dict[str, Any]], StateType]:
@@ -287,12 +292,27 @@ def _single(data: PrinterData) -> bool:
 
 
 def _single_spool(data: PrinterData) -> bool:
-    """One external spool: not two nozzles' two, nor an H3C's nine inputs."""
+    """One external spool: not two nozzles' two, nor a rack printer's inputs."""
     return not data.is_dual_nozzle and not data.has_inputs
 
 
-def _inputs(data: PrinterData) -> bool:
-    return data.has_inputs
+def _input_places(data: PrinterData) -> int:
+    """How many inputs the printer has: one per place of its rack (an H3C
+    reporting fewer at its start still has nine); as many as it reports for
+    a model unknown here."""
+    return rack_places(data.model) or len(data.external_spools)
+
+
+def _input(tool: int) -> Callable[[PrinterData], bool]:
+    return lambda data: data.has_inputs and tool <= _input_places(data)
+
+
+def _tool_place(number: int) -> Callable[[PrinterData], bool]:
+    return lambda data: number in tool_places(data)
+
+
+def _tool_options(data: PrinterData) -> list[str]:
+    return ["none", *(str(number) for number in tool_places(data))]
 
 
 def _dual(data: PrinterData) -> bool:
@@ -310,8 +330,8 @@ def _tool_state(number: int) -> Callable[[PrinterData], StateType]:
 
 
 def _tool_attributes(number: int) -> Callable[[PrinterData], dict[str, Any]]:
-    """What the rack says of a PrintTool and which place feeds it: its AMS
-    3H slot while an AMS unit is reported, its external input otherwise."""
+    """What the rack says of a PrintTool and which place feeds it: its rack
+    AMS slot while that unit is reported, its external input otherwise."""
 
     def attributes(data: PrinterData) -> dict[str, Any]:
         tool = tools(data).get(number)
@@ -327,7 +347,7 @@ def _tool_attributes(number: int) -> Callable[[PrinterData], dict[str, Any]]:
             "has_filament": tool.has_filament,
             "on_toolhead": tool.on_toolhead,
             "filament_color": tool.filament_color,
-            "fed_by": "ams" if any(unit.get("tray") for unit in data.ams_units) else "external",
+            "fed_by": "ams" if any(is_rack_ams(unit, data) for unit in data.ams_units) else "external",
         }
 
     return attributes
@@ -478,23 +498,23 @@ PRINTER_SENSORS: tuple[BamBuddyPrinterSensorDescription, ...] = (
         key="external_spool_2", translation_key="right_external_spool", exists_fn=_dual,
         value_fn=_external_spool_state(EXTERNAL_RIGHT), attr_fn=_external_spool_attributes(EXTERNAL_RIGHT),
     ),
-    # An H3C's nine inputs, by the tool each feeds (input 256 - n).
+    # A rack printer's inputs, by the tool each feeds (input 256 - n).
     *(
         BamBuddyPrinterSensorDescription(
-            key=f"external_{tool}", translation_key=f"external_{tool}", exists_fn=_inputs,
+            key=f"external_{tool}", translation_key=f"external_{tool}", exists_fn=_input(tool),
             value_fn=_external_spool_state(256 - tool), attr_fn=_external_spool_attributes(256 - tool),
         )
         for tool in INPUT_TOOLS
     ),
-    # The H3C's nine PrintTools, by their place in its rack, and the one on the toolhead.
+    # A rack printer's PrintTools, by their place in its rack, and the one on the toolhead.
     BamBuddyPrinterSensorDescription(
         key="print_tool_on_toolhead", translation_key="print_tool_on_toolhead", exists_fn=has_tool_rack,
-        device_class=SensorDeviceClass.ENUM, options=["none", *(str(number) for number in TOOL_PLACES)],
+        device_class=SensorDeviceClass.ENUM, options_fn=_tool_options,
         value_fn=_mounted_state,
     ),
     *(
         BamBuddyPrinterSensorDescription(
-            key=f"print_tool_{number}", translation_key=f"print_tool_{number}", exists_fn=has_tool_rack,
+            key=f"print_tool_{number}", translation_key=f"print_tool_{number}", exists_fn=_tool_place(number),
             device_class=SensorDeviceClass.DURATION, native_unit_of_measurement=UnitOfTime.HOURS,
             # A place's figure, not a meter: a tool put there brings its own hours.
             state_class=SensorStateClass.MEASUREMENT, suggested_display_precision=1,
@@ -651,6 +671,11 @@ class BamBuddyPrinterSensor(BamBuddyDescribedEntity, SensorEntity):
     @property
     def available(self) -> bool:
         return super().available and self.entity_description.available_fn(self.data)
+
+    @property
+    def options(self) -> list[str] | None:
+        options_fn = self.entity_description.options_fn
+        return options_fn(self.data) if options_fn is not None else super().options
 
     @callback
     def _handle_coordinator_update(self) -> None:

@@ -346,7 +346,7 @@ export class BamBuddyPrinterCard extends LitElement {
     // The plugs' block only where the card shows a plug: the printer's own, or one BamBuddy shows on its card.
     const hass = this.hass;
     const plugs = hass ? cardPlugs(hass, this.refs?.plugs ?? []) : [];
-    // The tools only on a printer with them (the H3C).
+    // The tools only on a printer with them (the H3C, the P3C).
     const tools = this.refs?.tools.some((entityId) => entityId !== undefined) === true;
     // The queue's block only while a job waits.
     const queued = hass && this.refs?.queue ? Number(hass.states[this.refs.queue]?.state) > 0 : false;

@@ -221,7 +221,7 @@ export function findPrinter(hass: Hass, deviceId: string | undefined): PrinterRe
   const dual = DUAL_KEYS.some((key) => keys.has(key));
   const sides = dual ? ["left_", "right_"] : [""];
   const nozzles: Heater[] = sides.map((side) => ({ sensor: one(`sensor.${side}nozzle_temperature`), target: one(`number.${side}nozzle_target_temperature`) }));
-  // An H3C's nine inputs, by the tool each feeds.
+  // A rack printer's inputs (the H3C's nine, the P3C's seven), by the tool each feeds.
   const inputs = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((tool) => one(`sensor.external_${tool}`));
   const hasInputs = inputs.some((input) => input !== undefined);
   const externalSpools = hasInputs ? inputs : sides.map((side) => one(`sensor.${side}external_spool`));

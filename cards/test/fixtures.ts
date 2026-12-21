@@ -576,8 +576,8 @@ export function printerDevice(spec: PrinterSpec): FakeDevice {
   if (spec.chamber) {
     entities.push({ entityId: `sensor.${p}_chamber_temperature`, key: "chamber_temperature", state: value(String(spec.chamber[0])), attributes: { unit_of_measurement: "°C" } });
   }
-  // An H3C's nine inputs, by the tool each feeds.
-  const inputs = spec.externalSpools.length === 9;
+  // A rack printer's inputs (the H3C's nine, the P3C's seven), by the tool each feeds.
+  const inputs = spec.externalSpools.length >= 7;
   const spools = inputs ? spec.externalSpools.map((_, index) => `external_${index + 1}`) : dual ? ["left_external_spool", "right_external_spool"] : ["external_spool"];
   spec.externalSpools.forEach((spool, index) => {
     const key = spools[index] as string;
@@ -737,8 +737,9 @@ export interface AmsSpec {
 
 export function amsDevice(spec: AmsSpec): FakeDevice {
   const ht = spec.amsId >= 128;
-  // Lettered as the integration names the unit: AMS A-D, AMS HT A-H; the H3C's AMS 3H without a letter.
-  const label = spec.amsId === 32 ? "AMS 3H" : `${ht ? "AMS HT" : "AMS"} ${String.fromCharCode(65 + (ht ? spec.amsId - 128 : spec.amsId))}`;
+  // Lettered as the integration names the unit: AMS A-D, AMS HT A-H; the rack AMS units without a letter.
+  const label =
+    spec.amsId === 32 ? "AMS 3H" : spec.amsId === 33 ? "AMS 3P" : `${ht ? "AMS HT" : "AMS"} ${String.fromCharCode(65 + (ht ? spec.amsId - 128 : spec.amsId))}`;
   const p = `${spec.printer.id}_ams_${spec.amsId}`;
   const value = (state: string): string => (spec.online === false ? "unavailable" : state);
   const entities: FakeEntity[] = spec.slots.map((slot, index) => ({
@@ -985,6 +986,62 @@ export function h3c(overrides: Partial<PrinterSpec> = {}, zone: number[] | null 
     ),
   });
   return withAms ? [printer, ams] : [printer];
+}
+
+/** The P3C's tools' print hours, by place: five fitted from the factory,
+ * places 6 and 7 empty. */
+export const P3C_HOURS = [2.4, 0.8, 1.6, 0, 0.5];
+
+/** The P3C's seven inputs (input 256 - tool), empty beside its AMS 3P. */
+export const P3C_INPUTS: SlotSpec[] = [1, 2, 3, 4, 5, 6, 7].map((tool) => ({ trayId: 256 - tool }));
+
+/** The AMS 3P's slots: PLA in 1-6, slot 7 empty -- slot 6's spool has no
+ * PrintTool at its place. */
+export const P3C_SLOTS: SlotSpec[] = ["#FF6A13", "#000000", "#0A2989", "#FFFFFF", "#C12E1F", "#00AE42", undefined].map((color, index) =>
+  color ? { name: "PLA Basic", type: "PLA", color, remaining: null, trayId: 37 + index, drying: [50, 12] } : { trayId: 37 + index },
+);
+
+/** A P3C, idle, with its AMS 3P (seven slots, no drying) and five
+ * PrintTools; tools 1-3 hold their slot's filament. An airduct without a
+ * chamber heater, an exhaust fan. */
+export function p3c(overrides: Partial<PrinterSpec> = {}, options: { withAms?: boolean; slots?: SlotSpec[]; ht?: SlotSpec } = {}): FakeDevice[] {
+  const withAms = options.withAms ?? true;
+  const printer = printerDevice({
+    id: "dev-p3c",
+    slug: "p3c",
+    name: "Bench (P3C / 33100000000007)",
+    bambuddyName: "Bench",
+    serial: "33100000000007",
+    model: "P3C",
+    printHours: 5,
+    wifi: -50,
+    nozzleTypes: ["hardened_steel"],
+    firmware: { installed: "01.00.00.00", latest: "01.00.00.00" },
+    status: "idle",
+    stage: "idle",
+    nozzles: [[25, 0]],
+    bed: [24, 0],
+    hotendFan: 0,
+    control: true,
+    speed: "standard",
+    fans: [
+      { key: "part_cooling_fan", percent: 0 },
+      { key: "auxiliary_fan", percent: 0 },
+      { key: "exhaust_fan", percent: 0 },
+    ],
+    light: true,
+    airduct: "cooling",
+    ventilation: { percent: 0, fans: ["exhaust"] },
+    externalSpools: P3C_INPUTS,
+    detectors: [{ key: "build_plate_detection", on: true }],
+    tools: [...P3C_HOURS.map((hours, index): ToolSpec => ({ hours, hasFilament: index < 3, fedBy: withAms ? "ams" : "external" })), null, null],
+    ...overrides,
+  });
+  const ams = amsDevice({ printer, amsId: 33, model: "AMS 3P", humidity: 28, temperature: 25.4, slots: options.slots ?? P3C_SLOTS });
+  const ht = options.ht
+    ? [amsDevice({ printer, amsId: 128, model: "AMS HT", humidity: 12, temperature: 24, drying: { on: false, remaining: 0 }, slots: [options.ht] })]
+    : [];
+  return withAms ? [printer, ams, ...ht] : [printer, ...ht];
 }
 
 /** An A1 mini, idle, with an AMS lite and a spool on its holder; it

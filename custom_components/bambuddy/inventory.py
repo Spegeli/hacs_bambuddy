@@ -414,7 +414,7 @@ def spool_type(spool: Spool) -> str:
 def place_json(row: Placed, here: int, known: Mapping[int, int] | None = None) -> dict[str, Any]:
     """A slot a spool is assigned to, as the attributes and the actions name
     it; `here`, the printer asking: whether it is that printer's. An external
-    place names an H3C's input by its tool (`input`) or a two-nozzle printer's
+    place names a rack printer's input by its tool (`input`) or a two-nozzle printer's
     spool by its side (`side`): by the count of external places of this
     entry's printer (`known`), else of the model BamBuddy names, else by the
     tray -- an input from tray 2 on, the right spool at tray 1."""
@@ -440,8 +440,9 @@ def place_json(row: Placed, here: int, known: Mapping[int, int] | None = None) -
 
 def external_counts(coordinator: BamBuddyInventoryCoordinator) -> dict[int, int]:
     """How many external places each printer of the entry has: by its model
-    (an H3C reporting fewer inputs at its start still has nine), else as it
-    reports them -- nine inputs, two spools or one."""
+    (an input per place of a rack printer's rack -- an H3C reporting fewer
+    at its start still has nine), else as it reports them -- nine inputs,
+    two spools or one."""
     counts: dict[int, int] = {}
     for printer in coordinator.config_entry.runtime_data.printers.values():
         data = printer.data

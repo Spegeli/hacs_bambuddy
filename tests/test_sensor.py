@@ -19,6 +19,7 @@ from tests.conftest import (
     H2D,
     H3C,
     P1S,
+    P3C,
     X1C,
     X1E,
     ams_uid,
@@ -37,6 +38,7 @@ from tests.conftest import (
     state_at,
     state_of,
     with_h3c,
+    with_p3c,
 )
 from tests.helpers import as_model
 
@@ -801,6 +803,50 @@ async def test_h3c_has_ten_print_tool_sensors(hass: HomeAssistant, bambuddy_api:
     assert entity_id(hass, "sensor", printer_uid(entry, "print_tool_on_toolhead", H3C))
     assert state_of(hass, "sensor", printer_uid(entry, "print_tool_3", H3C)).state == STATE_UNKNOWN
     assert state_of(hass, "sensor", printer_uid(entry, "print_tool_on_toolhead", H3C)).state == STATE_UNKNOWN
+
+
+async def test_p3c_has_seven_tools_and_inputs(hass: HomeAssistant, bambuddy_api: SimpleNamespace) -> None:
+    """The P3C's rack holds seven PrintTools, each with its input: seven of
+    each, no eighth or ninth; the one on its toolhead is one of seven."""
+    with_p3c(bambuddy_api)
+    entry = await set_up(hass, P3C)
+
+    for number in range(1, 8):
+        assert entity_id(hass, "sensor", printer_uid(entry, f"print_tool_{number}", P3C)) == (
+            f"sensor.p3c_33100000000007_print_tool_{number}"
+        )
+        assert entity_id(hass, "sensor", printer_uid(entry, f"external_{number}", P3C)) == (
+            f"sensor.p3c_33100000000007_external_{number}"
+        )
+    for number in (8, 9):
+        assert no_entity(hass, "sensor", printer_uid(entry, f"print_tool_{number}", P3C))
+        assert no_entity(hass, "sensor", printer_uid(entry, f"external_{number}", P3C))
+    mounted = state_of(hass, "sensor", printer_uid(entry, "print_tool_on_toolhead", P3C))
+    assert mounted.state == "4"
+    assert mounted.attributes["options"] == ["none", "1", "2", "3", "4", "5", "6", "7"]
+    # A place without a tool: unknown, as on the H3C.
+    assert state_of(hass, "sensor", printer_uid(entry, "print_tool_6", P3C)).state == STATE_UNKNOWN
+    assert state_of(hass, "sensor", printer_uid(entry, "print_tool_2", P3C)).attributes["has_filament"] is True
+
+
+async def test_fed_by_needs_a_rack_ams(hass: HomeAssistant, bambuddy_api: SimpleNamespace) -> None:
+    """A rack printer reporting an AMS HT but not its rack AMS feeds its tools from the inputs."""
+    with_p3c(bambuddy_api)
+    ht = {**load_fixture("status_h2d.json")["ams"][1]}
+    bambuddy_api.statuses[P3C]["ams"] = [ht]
+    entry = await set_up(hass, P3C)
+
+    assert state_of(hass, "sensor", printer_uid(entry, "print_tool_1", P3C)).attributes["fed_by"] == "external"
+
+
+async def test_the_h3c_keeps_nine_print_tools(hass: HomeAssistant, bambuddy_api: SimpleNamespace) -> None:
+    with_h3c(bambuddy_api)
+    entry = await set_up(hass, H3C)
+
+    assert entity_id(hass, "sensor", printer_uid(entry, "print_tool_9", H3C))
+    assert entity_id(hass, "sensor", printer_uid(entry, "external_9", H3C))
+    options = state_of(hass, "sensor", printer_uid(entry, "print_tool_on_toolhead", H3C)).attributes["options"]
+    assert options == ["none", *(str(number) for number in range(1, 10))]
 
 
 async def test_no_print_tool_sensors_on_other_printers(hass: HomeAssistant, bambuddy_api: SimpleNamespace) -> None:

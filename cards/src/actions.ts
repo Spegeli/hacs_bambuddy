@@ -123,7 +123,7 @@ export type SpoolPlace =
       trayId: number;
       amsLabel?: string;
       samePrinter: boolean;
-      /** An H3C's input: the tool it feeds. */
+      /** A rack printer's input: the tool it feeds. */
       input?: number;
       /** A two-nozzle printer's external spool: its side. */
       side?: "left" | "right";

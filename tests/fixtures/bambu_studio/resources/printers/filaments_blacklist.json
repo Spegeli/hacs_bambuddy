@@ -105,7 +105,7 @@
       "type": "TPU",
       "action": "prohibition",
       "calib_mode": "auto_pa",
-      "model_id": ["O1D", "O1E", "N10"],
+      "model_id": ["O1D", "O1E", "N9", "N10", "N11"],
       "description": "Auto dynamic flow calibration is not supported for TPU filament."
     },
     {
@@ -275,10 +275,10 @@
     },
     {
       "types": ["PET-CF", "PA6-CF", "PA6-GF", "ASA-CF", "PAHT-CF", "PPS-CF", "PPA-CF"],
-      "model_id": ["N10"],
+      "model_id": ["N10", "N11"],
       "action": "warning",
       "slot": "ams",
-      "ams_type_id": [6],
+      "ams_type_id": [6, 7],
       "group": "ams_6_7_cf_gf_feeding",
       "priority": 0,
       "description": "%s filament is brittle and has high feeding resistance. Use caution when loading it through %s."
@@ -286,7 +286,7 @@
     {
       "vendor": "Bambu Lab",
       "type": "PPA-CF",
-      "model_id": ["N10"],
+      "model_id": ["N10", "N11"],
       "action": "prohibition",
       "slot": "ams",
       "ams_type_id": [6],

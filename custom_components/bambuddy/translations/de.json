@@ -1142,11 +1142,17 @@
     "load_tpu_285": {
       "message": "Fach {slot} speist ein Druckwerkzeug für 2,85-mm-TPU: Lade es am Drucker über die Durchführung („Load External“)."
     },
+    "load_no_tool": {
+      "message": "Für Fach {slot} meldet der Drucker kein Druckwerkzeug."
+    },
+    "load_rack_only": {
+      "message": "Beim {printer} lädt und entlädt BamBuddy nur die Fächer des {unit}. Andere AMS-Einheiten und die externen Eingänge bedienst du am Drucker."
+    },
     "unload_no_tool_filament": {
       "message": "Aus Fach {slot} ist kein Druckwerkzeug geladen."
     },
     "unload_not_rack": {
-      "message": "Ein einzelnes Fach entladen geht nur beim AMS 3H."
+      "message": "Ein einzelnes Fach entladen geht nur beim AMS 3H und AMS 3P."
     },
     "unload_slot_other_printer": {
       "message": "Das Fach gehört zu einem anderen Drucker als das gewählte Gerät."
@@ -1278,7 +1284,7 @@
     },
     "load_filament": {
       "name": "Filament laden",
-      "description": "Lädt das Filament eines AMS-Fachs oder der externen Spule in die Düse (aus einem AMS HT erst ab BamBuddy 1.3.0; und nicht aus einem AMS-Fach an einem Drucker mit Filament Track Switch: Dort muss feststehen, welche Düse versorgt wird – lade es am Drucker oder in BamBuddy; auch nicht für das Fach oder den Eingang des 2,85-mm-TPU-Druckwerkzeugs eines H3C: das lädst du am Drucker). Läuft ein Druck, pausiere ihn vorher.",
+      "description": "Lädt das Filament eines AMS-Fachs oder der externen Spule in die Düse (aus einem AMS HT erst ab BamBuddy 1.3.0; und nicht aus einem AMS-Fach an einem Drucker mit Filament Track Switch: Dort muss feststehen, welche Düse versorgt wird – lade es am Drucker oder in BamBuddy; auch nicht für das Fach oder den Eingang eines 2,85-mm-TPU-Druckwerkzeugs: das lädst du am Drucker). Beim H3C und P3C lädt BamBuddy, solange ihr AMS 3H oder AMS 3P erkannt ist, nur aus dessen Fächern; beim AMS 3P schiebst du das Filament dann am Drucker von Hand ein. Läuft ein Druck, pausiere ihn vorher.",
       "fields": {
         "entity_id": {
           "name": "Fach",
@@ -1288,7 +1294,7 @@
     },
     "unload_filament": {
       "name": "Filament entladen",
-      "description": "Zieht das geladene Filament aus der Düse – bei zwei Düsen aus der aktiven; läuft ein Druck, pausiere ihn vorher. Mit einem Fach des AMS 3H eines H3C entlädt es stattdessen das Druckwerkzeug dieses Fachs, nur solange kein Druck läuft oder pausiert: Der Drucker holt das Werkzeug, heizt es auf und schneidet das Filament ab; den Rest ziehst du am AMS von Hand heraus.",
+      "description": "Zieht das geladene Filament aus der Düse – bei zwei Düsen aus der aktiven; läuft ein Druck, pausiere ihn vorher. Mit einem Fach des AMS 3H (H3C) oder AMS 3P (P3C) entlädt es stattdessen das Druckwerkzeug dieses Fachs, nur solange kein Druck läuft oder pausiert: Der Drucker holt das Werkzeug, heizt es auf und schneidet das Filament ab; den Rest ziehst du am AMS von Hand heraus.",
       "fields": {
         "device_id": {
           "name": "Drucker",
@@ -1296,7 +1302,7 @@
         },
         "entity_id": {
           "name": "Fach",
-          "description": "Der Sensor eines Fachs des AMS 3H (H3C): entlädt das Druckwerkzeug dieses Fachs."
+          "description": "Der Sensor eines Fachs des AMS 3H (H3C) oder AMS 3P (P3C): entlädt das Druckwerkzeug dieses Fachs."
         }
       }
     },

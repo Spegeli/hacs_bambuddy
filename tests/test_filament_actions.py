@@ -17,14 +17,17 @@ from tests.conftest import (
     H2D,
     H3C,
     P1S,
+    P3C,
     X1C,
     ams_uid,
     entity_id,
     load_fixture,
+    printer_key,
     next_refresh,
     printer_uid,
     set_up,
     with_h3c,
+    with_p3c,
 )
 from tests.helpers import as_model, call_action
 
@@ -694,6 +697,55 @@ async def test_an_h3c_place_is_offered_for_the_tool_it_feeds(hass: HomeAssistant
     offered = _offered(await _get_filaments(hass, printer_uid(entry, "external_2", H3C)))
     assert "GFL99" in offered and "GFU06" not in offered
     assert (await _get_k_profiles(hass, printer_uid(entry, "external_2", H3C)))["nozzle_diameter"] == 0.6
+
+
+def _h3c_with_ams_2_pro(bambuddy_api: SimpleNamespace, toolhead: str, place_4: str) -> str:
+    """The H3C with an AMS 2 Pro (unit 0) beside its AMS 3H: the toolhead's
+    nozzle code and rack place 4's; the unit's serial."""
+    with_h3c(bambuddy_api)
+    status = bambuddy_api.statuses[H3C]
+    unit = load_fixture("status_h2d.json")["ams"][0]
+    status["ams"] = [unit, *status["ams"]]
+    status["nozzles"] = [{"nozzle_type": toolhead, "nozzle_diameter": "0.4"}]
+    for tool in status["nozzle_rack"]:
+        tool["nozzle_type"] = place_4 if tool["addr_id"] == 3 else "HS01"
+    return str(unit["serial_number"])
+
+
+async def test_other_unit_on_a_rack_printer_uses_the_toolhead_nozzle(hass: HomeAssistant, bambuddy_api: SimpleNamespace) -> None:
+    """An AMS 2 Pro's slot 4 on an H3C is judged by the toolhead's nozzle, as
+    BamBuddy does -- not by the TPU285 tool at rack place 4."""
+    serial = _h3c_with_ams_2_pro(bambuddy_api, toolhead="HS01", place_4="HT01")
+    entry = await set_up(hass, H3C)
+
+    offered = _offered(await _get_filaments(hass, f"{entry.entry_id}_p{printer_key(H3C)}_ams{serial}_slot_4"))
+    assert "GFL99" in offered
+
+
+async def test_other_unit_follows_the_tool_on_the_toolhead(hass: HomeAssistant, bambuddy_api: SimpleNamespace) -> None:
+    """The TPU285 tool on the toolhead: an AMS 2 Pro slot's offer follows it,
+    not the standard tool at rack place 4."""
+    serial = _h3c_with_ams_2_pro(bambuddy_api, toolhead="HT01", place_4="HS01")
+    entry = await set_up(hass, H3C)
+
+    offered = _offered(await _get_filaments(hass, f"{entry.entry_id}_p{printer_key(H3C)}_ams{serial}_slot_4"))
+    assert "GFL99" not in offered
+
+
+async def test_a_rack_place_without_a_tool_keeps_no_nozzle_rule(hass: HomeAssistant, bambuddy_api: SimpleNamespace) -> None:
+    """A P3C's AMS 3P slot 6 and External 6, whose place holds no PrintTool,
+    are not judged by the tool on the toolhead: with the 2.85 mm TPU tool
+    mounted, Generic PLA is still offered there."""
+    with_p3c(bambuddy_api)
+    status = bambuddy_api.statuses[P3C]
+    status["nozzles"] = [{"nozzle_type": "HT01", "nozzle_diameter": "0.4"}]
+    for tool in status["nozzle_rack"]:
+        if tool["id"] == 0:
+            tool["nozzle_type"] = "HT01"
+    entry = await set_up(hass, P3C)
+
+    for place in (ams_uid(entry, 33, "slot_6", P3C), printer_uid(entry, "external_6", P3C)):
+        assert "GFL99" in _offered(await _get_filaments(hass, place))
 
 
 @pytest.mark.parametrize(("tool", "tray"), [(1, 1), (2, 0), (5, 6), (9, 2)])

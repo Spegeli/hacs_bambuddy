@@ -45,9 +45,15 @@ from .models import (
     EXTERNAL_RIGHT,
     JOB_STATES,
     PRINTING_STATES,
-    AMS_3H_PLACE,
+    FIRST_INPUT,
+    RACK_AMS_PLACES,
     PrinterData,
     has_tool_rack,
+    is_rack_ams,
+    mounted_tool,
+    reported_places,
+    rack_ams_model,
+    rack_only,
     input_tool,
     tool_is_tpu_285,
     tools,
@@ -346,12 +352,27 @@ async def _extrude(hass: HomeAssistant, call: ServiceCall) -> None:
     )
 
 
+def _refuse_rack_only(coordinator: BamBuddyPrinterCoordinator) -> ServiceValidationError:
+    """BamBuddy loads and unloads only the rack AMS's slots on this printer."""
+    data = coordinator.data
+    return refuse("load_rack_only", printer=coordinator.short_name, unit=rack_ams_model(data.model) or "")
+
+
 async def _load_filament(hass: HomeAssistant, call: ServiceCall) -> None:
-    # The H3C's TPU285 tool is loaded at the printer through the bypass feed;
-    # its slot usually reads empty, so this comes first.
+    # A TPU285 tool is loaded at the printer through the bypass feed; its
+    # slot usually reads empty, so this comes first.
     placed, ams, slot, _ = _place(hass, call.data[ATTR_ENTITY_ID])
-    if (tool := _tpu_tool(placed.data, ams, slot)) is not None:
+    data = placed.data
+    if (tool := _tpu_tool(data, ams, slot)) is not None:
         raise refuse("load_tpu_285", slot=str(tool))
+    # A rack slot whose place holds no PrintTool (the P3C's places 6 and 7
+    # from the factory): nothing to load into, while the rack is reported.
+    if ams in RACK_AMS_PLACES and mounted_tool(data) is not None and slot + 1 not in reported_places(data):
+        raise refuse("load_no_tool", slot=str(slot + 1))
+    # BamBuddy's own rule (bambu_mqtt.py 8857): another unit or an input
+    # would fail there with a 500 or a 400.
+    if rack_only(data) and ams not in RACK_AMS_PLACES:
+        raise _refuse_rack_only(placed)
     coordinator, tray = _filled_slot(hass, call.data[ATTR_ENTITY_ID])
     # The Filament Track Switch binds every AMS to a switch inlet: a load must
     # name its nozzle, or the firmware drops it (BamBuddy's ams_load_filament).
@@ -380,12 +401,28 @@ async def _unload_filament(hass: HomeAssistant, call: ServiceCall) -> None:
         await _unload_slot(hass, call)
         return
     coordinator = _printer(hass, call.data[ATTR_DEVICE_ID])
+    # BamBuddy unloads tray_now; on a rack printer only a rack slot
+    # (its 500 otherwise). Nothing or a rack slot goes to BamBuddy.
+    if rack_only(coordinator.data) and _other_tray(coordinator.data, coordinator.data.status.get("tray_now")):
+        raise _refuse_rack_only(coordinator)
     await async_run_command(
         coordinator,
         partial(coordinator.client.unload_filament, coordinator.printer_id),
         idle_only=True,
         paused_ok=True,
     )
+
+
+def _other_tray(data: PrinterData, tray: Any) -> bool:
+    """A loaded tray that is no rack AMS slot: another unit's slot or an input."""
+    if not is_int(tray) or tray == EXTERNAL_RIGHT:
+        return False
+    if FIRST_INPUT <= tray < EXTERNAL_RIGHT:
+        return True
+    for unit in data.ams_units:
+        if any(tray_id(unit, part_id(found)) == tray for found in unit.get("tray") or [] if isinstance(found, dict)):
+            return not is_rack_ams(unit, data)
+    return False
 
 
 async def _set_filament(hass: HomeAssistant, call: ServiceCall) -> None:
@@ -964,9 +1001,10 @@ def _filament_slot(data: PrinterData, ams: int, slot: int) -> filaments.Slot:
     nozzles = data.status.get("nozzles") or []
     codes = {index: str(nozzles[index].get("nozzle_type") or "") for index in extruders if index < len(nozzles)}
     diameters = {index: filaments.diameter(model, nozzles[index].get("nozzle_diameter")) for index in extruders if index < len(nozzles)}
-    if data.has_inputs:
-        # An H3C: the tool the place feeds, not the one on the toolhead. A
-        # slot before a TPU285 tool takes that tool's rules.
+    # A rack printer's rack slot or input: the tool the place feeds, not the
+    # one on the toolhead; a slot before a TPU285 tool takes that tool's
+    # rules, a place without a tool none. Another unit: the toolhead's.
+    if data.has_inputs and (ams in RACK_AMS_PLACES or ams == EXTERNAL_AMS):
         tool = _rack_tool(data, ams, slot)
         code = str((tool or {}).get("nozzle_type") or "")
         codes = {0: code} if code else {}
@@ -978,9 +1016,9 @@ def _filament_slot(data: PrinterData, ams: int, slot: int) -> filaments.Slot:
 
 
 def _tpu_tool(data: PrinterData, ams: int, slot: int) -> int | None:
-    """The number of the H3C's TPU285 tool a place feeds (by the tool's code,
-    wherever it sits); None for any other place."""
-    if not has_tool_rack(data) or ams not in (EXTERNAL_AMS, AMS_3H_PLACE):
+    """The number of a rack printer's TPU285 tool a place feeds (by the
+    tool's code, wherever it sits); None for any other place."""
+    if not has_tool_rack(data) or ams not in (EXTERNAL_AMS, *RACK_AMS_PLACES):
         return None
     number = input_tool(input_global_id(slot)) if ams == EXTERNAL_AMS else slot + 1
     return number if tool_is_tpu_285(data, number) else None
@@ -998,15 +1036,18 @@ def _refused_filament(why: str | None, filament: str, printer: str) -> ServiceVa
 
 
 def _rack_tool(data: PrinterData, ams: int, slot: int) -> dict[str, Any] | None:
-    """The H3C's tool a place feeds, from its rack: AMS 3H slot k feeds the
-    tool at address k, input v the one at 255 - v (Bambu Studio). None for
-    every other printer."""
+    """A rack printer's tool a place feeds, from its rack: rack AMS slot k
+    feeds the tool at address k, input v the one at 255 - v (Bambu Studio).
+    None for another unit (BamBuddy's slot_nozzle has no rack place for it)
+    and for every other printer."""
     if not data.has_inputs:
         return None
     if ams == EXTERNAL_AMS:
         address = 255 - input_global_id(slot)
-    else:
+    elif ams in RACK_AMS_PLACES:
         address = slot
+    else:
+        return None
     rack = [tool for tool in data.status.get("nozzle_rack") or [] if isinstance(tool, dict)]
     return next((tool for tool in rack if tool.get("addr_id") == address), None)
 
@@ -1014,7 +1055,7 @@ def _rack_tool(data: PrinterData, ams: int, slot: int) -> dict[str, Any] | None:
 def _nozzle_diameter(data: PrinterData, ams: int, slot: int) -> str:
     """The diameter of the nozzle the slot feeds -- the printer keeps a K
     value per diameter; a unit on both nozzles takes the first's (both are
-    alike as a rule). An H3C's place: its own tool's."""
+    alike as a rule). A rack printer's rack slot or input: its own tool's."""
     tool = _rack_tool(data, ams, slot)
     if tool is not None and tool.get("nozzle_diameter"):
         return str(tool["nozzle_diameter"])
@@ -1042,16 +1083,17 @@ def _temperatures(tray: dict[str, Any], tray_type: str, listed: filaments.Filame
 
 
 async def _unload_slot(hass: HomeAssistant, call: ServiceCall) -> None:
-    """The PrintTool an H3C's AMS 3H slot feeds, unloaded: the printer fetches
-    it, heats it and cuts the filament; the rest is pulled out at the AMS by
-    hand. Only while no print runs or waits, never the TPU285 tool's slot."""
+    """The PrintTool a rack AMS slot (AMS 3H, AMS 3P) feeds, unloaded: the
+    printer fetches it, heats it and cuts the filament; the rest is pulled
+    out at the AMS by hand. Only while no print runs or waits, never the
+    TPU285 tool's slot."""
     coordinator, ams, slot, tray = _place(hass, call.data[ATTR_ENTITY_ID])
     if ATTR_DEVICE_ID in call.data and _printer(hass, call.data[ATTR_DEVICE_ID]) is not coordinator:
         raise refuse("unload_slot_other_printer")
-    # Offline, the stale status may lack the AMS 3H: that comes first.
+    # Offline, the stale status may lack the rack AMS: that comes first.
     if not coordinator.data.connected:
         raise refuse("printer_offline", printer=coordinator.short_name)
-    if not has_tool_rack(coordinator.data) or ams != AMS_3H_PLACE:
+    if not has_tool_rack(coordinator.data) or ams not in RACK_AMS_PLACES:
         raise refuse("unload_not_rack")
     if (tool := _tpu_tool(coordinator.data, ams, slot)) is not None:
         raise refuse("load_tpu_285", slot=str(tool))

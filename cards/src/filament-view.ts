@@ -20,7 +20,7 @@ import {
 } from "./format";
 import { icon } from "./icons";
 import { t, type TextKey } from "./i18n";
-import { dryingZoneSlots, zoneReadings, actionButton, AMS_2_PRO, AMS_3H, AMS_HT, amsActivity, callout, developerHint, dryingZone, emptyText, inputNumber, inventoryLine, note, printerTitle, resumeButton, shownExternalSpools, sideName, slotOf, slotPlace, stateWord, swatch, switchButton, unitModel, unitNozzle, type CardContext, type Slot } from "./parts";
+import { dryingZoneSlots, zoneReadings, actionButton, AMS_2_PRO, AMS_3H, AMS_3P, AMS_HT, isRackAms, isRackModel, rackOnly, amsActivity, callout, developerHint, dryingZone, emptyText, inputNumber, inventoryLine, note, printerTitle, resumeButton, shownExternalSpools, sideName, slotOf, slotPlace, stateWord, swatch, switchButton, unitModel, unitNozzle, type CardContext, type Slot } from "./parts";
 import type { AmsRefs } from "./types";
 import { isTpu285, spoolPlace, toolInfo, type ToolInfo } from "./tools";
 
@@ -83,12 +83,18 @@ function slotRow(
     loadTitle: (filament: string) => string;
     /** The load button's name: what it loads from. */
     loadName: string;
-    /** BamBuddy cannot load from it (the H3C's external input). */
+    /** BamBuddy cannot load from it (a rack printer's external input). */
     noLoad?: boolean;
+    /** BamBuddy neither loads nor unloads it: a rack printer's other unit,
+     * or an input, while it loads only its rack AMS. */
+    rackOther?: boolean;
     /** Where the slot is, for the names of its buttons: "Slot 1 · AMS A". */
     place: string;
-    /** The H3C's AMS 3H: the PrintTool the slot feeds. */
-    tool?: ToolInfo;
+    /** A rack AMS slot (the AMS 3H, the AMS 3P): the PrintTool the slot
+     * feeds (none where the rack reports no tool at the place), the slot's
+     * own sensor (the row may show its tool's input), and whether the
+     * printer asks for a hand feed (the AMS 3P). */
+    rack?: { tool?: ToolInfo; slot: string; handFeed: boolean };
     /** The slot dries now, in the AMS 3H's zone. */
     zone?: boolean;
   },
@@ -118,13 +124,19 @@ function slotRow(
   // In a paused print the change happens in the middle of it.
   const pauseHint = ctx.status === "paused" ? { note: t(hass, "paused_change") } : {};
   let action: TemplateResult | typeof nothing = nothing;
-  const tool = options.tool;
-  if (tool && isTpu285(tool)) {
+  const rack = options.rack;
+  const tool = rack?.tool?.known ? rack.tool : undefined;
+  if (options.rackOther || (rack && !tool)) {
+    // BamBuddy loads and unloads only the rack AMS's slots, and a slot
+    // whose place holds no PrintTool feeds nothing.
+    action = nothing;
+  } else if (tool && isTpu285(tool)) {
     // Loaded at the printer through the slot's bypass feed.
     action = ctx.canControl ? html`<span class="slot-hint">${t(hass, "load_external_hint", { n: tool.number })}</span>` : nothing;
-  } else if (ctx.canControl && tool && !ctx.busy && !slot.empty && tool.hasFilament) {
-    // Each AMS 3H slot unloads its own PrintTool -- while no print is on.
-    const key = `unload_${slot.entityId}`;
+  } else if (ctx.canControl && rack && tool && !ctx.busy && !slot.empty && tool.hasFilament) {
+    // Each rack AMS slot unloads its own PrintTool -- while no print is on;
+    // also where the row shows its tool's input: the slot is sent.
+    const key = `unload_${rack.slot}`;
     action = actionButton({
       label: t(hass, "unload"),
       aria: `${t(hass, "unload")} · ${options.place}`,
@@ -136,12 +148,18 @@ function slotRow(
           title: t(hass, "unload_title"),
           text: t(hass, "unload_tool_text", { n: tool.number }),
           confirm: t(hass, "unload"),
-          action: ["bambuddy", "unload_filament", { entity_id: slot.entityId }],
+          action: ["bambuddy", "unload_filament", { entity_id: rack.slot }],
           key,
         }),
     });
-  } else if (tool && (slot.empty || tool.hasFilament) && !slot.active) {
-    // A tool that holds filament neither loads again nor, during a print, unloads.
+  } else if (rack && slot.entityId !== rack.slot) {
+    // A row that shows its tool's input: a spool there goes in at the
+    // printer, and the device's Unload names no slot, which BamBuddy
+    // refuses on a rack printer.
+    action = nothing;
+  } else if (rack && tool && (slot.empty || tool.hasFilament) && !slot.active) {
+    // A tool that holds filament neither loads again nor, during a print,
+    // unloads.
     action = nothing;
   } else if (ctx.canControl && slot.active) {
     action = actionButton({
@@ -169,8 +187,11 @@ function slotRow(
       onClick: () =>
         ctx.confirm({
           title: options.loadTitle(title),
-          // Two nozzles: which one it goes into.
-          text: t(hass, options.nozzle ? `load_text_${options.nozzle}` : "load_text"),
+          // Two nozzles: which one it goes into; the AMS 3P: fed by hand.
+          text:
+            rack?.handFeed && tool
+              ? t(hass, "load_hand_text", { n: tool.number })
+              : t(hass, options.nozzle ? `load_text_${options.nozzle}` : "load_text"),
           confirm: t(hass, "load"),
           ...pauseHint,
           action: ["bambuddy", "load_filament", { entity_id: slot.entityId }],
@@ -284,6 +305,8 @@ function unitSection(ctx: CardContext, unit: AmsRefs, canAct: boolean): Template
   const model = unitModel(ctx.ams, unit);
   const nozzle = unitNozzle(hass, unit);
   const open = ctx.amsUnfolded(unit);
+  // A rack printer's other unit while BamBuddy loads only its rack AMS.
+  const other = !isRackAms(unit.model) && rackOnly(ctx);
   // The AMS 3H's zone while it dries: its slots in the heat tone.
   const drying = dryingZoneSlots(hass, unit);
   const slotsId = `slots-${unit.deviceId}`;
@@ -324,16 +347,18 @@ function unitSection(ctx: CardContext, unit: AmsRefs, canAct: boolean): Template
       ${open ? nothing : html`<span class="unit-colors">${unit.slots.map((entityId) => swatch(slotOf(hass, entityId)))}</span>`}
     </button>
     ${dryingRow(ctx, unit)}
+    ${open && other ? note(t(hass, "load_rack_other")) : nothing}
     ${open
       ? html`<div class="slots" id=${slotsId} role="region" aria-label=${unit.name}>
             ${unit.slots.map((entityId, index) => {
               const place = slotPlace(hass, unit, entityId, index);
-              const tool = unit.model === AMS_3H ? toolInfo(ctx, index + 1) : undefined;
-              // The 2.85 mm TPU tool's spool is reported on its input: shown and set there.
+              const tool = isRackAms(unit.model) ? toolInfo(ctx, index + 1) : undefined;
+              // A spool fed through the tool's bypass inlet is reported on its input: shown and set there.
               return slotRow(ctx, slotOf(hass, spoolPlace(ctx, unit, index)), {
                 canAct,
                 ...(drying.includes(index + 1) ? { zone: true } : {}),
-                ...(tool ? { tool } : {}),
+                ...(isRackAms(unit.model) ? { rack: { ...(tool ? { tool } : {}), slot: entityId, handFeed: unit.model === AMS_3P } } : {}),
+                ...(other ? { rackOther: true } : {}),
                 dialogTitle: t(hass, "filament_title", { slot: place }),
                 loadTitle: (filament) => t(hass, "load_title_from", { filament, place }),
                 loadName: t(hass, "load_from", { place }),
@@ -443,19 +468,21 @@ export function filamentView(ctx: CardContext): TemplateResult {
               const index = refs.externalSpools.indexOf(entityId);
               const side = twoSpools ? SIDE_SPOOLS[index === 0 ? 0 : 1] : undefined;
               const texts = side ?? ONE_SPOOL;
-              // An H3C's input by its tool's number; BamBuddy 1.3.1 loads none of them.
+              // A rack printer's input by its tool's number; BamBuddy loads none of them.
               const number = refs.inputs ? inputNumber(hass, entityId) : undefined;
               return slotRow(ctx, slotOf(hass, entityId), {
                 canAct,
                 dialogTitle: number ? t(hass, "filament_title_input", { number }) : t(hass, texts.title),
                 loadTitle: (filament) => t(hass, texts.load, { filament }),
                 loadName: t(hass, texts.loadName),
-                noLoad: refs.inputs || refs.model === "H3C",
+                noLoad: refs.inputs || isRackModel(refs.model),
+                // Nor unloads one while it loads only the rack AMS.
+                ...(rackOnly(ctx) ? { rackOther: true } : {}),
                 place: number ? t(hass, "input_place", { number }) : t(hass, texts.place),
                 editLabel: number ? t(hass, "edit_input", { number }) : t(hass, texts.edit),
                 ...(side ? { nozzle: side.nozzle } : {}),
                 ...(side ? { side: sideName(hass, index) } : {}),
-                // An H3C's input: its name under the filament, as the side is.
+                // A rack printer's input: its name under the filament, as the side is.
                 ...(number ? { side: t(hass, "input_place", { number }) } : {}),
               });
             })}

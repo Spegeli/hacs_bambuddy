@@ -149,7 +149,7 @@ const chip = (tone: string, text: string): TemplateResult => html`<span class="c
  * as the tooltip) -- the lines say how many. */
 function nozzleRow(ctx: CardContext): TemplateResult | typeof nothing {
   const { hass, refs } = ctx;
-  // The H3C's nine PrintTools.
+  // A rack's PrintTools (the H3C's nine, the P3C's seven).
   if (hasTools(ctx)) {
     const lines = toolLines(ctx);
     if (!lines.length) return nothing;

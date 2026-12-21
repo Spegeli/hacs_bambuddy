@@ -80,8 +80,8 @@ CHECKED_RULES: dict[str, dict[str, Any]] = {
         }
         for kind in ("PET-CF", "PA6-CF", "PPS-CF", "PPA-CF")
     },
-    "Bambu PPA-CF in the H3C's AMS 3H": {
-        "vendor": "Bambu Lab", "type": "PPA-CF", "model_id": ["N10"], "action": "prohibition", "slot": "ams",
+    "Bambu PPA-CF in the AMS 3H (of the H3C and P3C)": {
+        "vendor": "Bambu Lab", "type": "PPA-CF", "model_id": ["N10", "N11"], "action": "prohibition", "slot": "ams",
         "ams_type_id": [6], "group": "ams_6_7_cf_gf_feeding", "priority": 2,
     },
     "only 2.85 mm filament on a TPU285 tool": {
@@ -125,8 +125,8 @@ IGNORED_RULES: dict[str, dict[str, Any]] = {
         ("TPU 90A", {"name_suffix": "TPU 90A"}),
     )
 }
-IGNORED_RULES["TPU with automatic flow calibration on the H2D and H3C (a print setting, not a slot's)"] = {
-    "type": "TPU", "action": "prohibition", "calib_mode": "auto_pa", "model_id": ["O1D", "O1E", "N10"],
+IGNORED_RULES["TPU with automatic flow calibration on the H2D, A2L, H3C and P3C (a print setting, not a slot's)"] = {
+    "type": "TPU", "action": "prohibition", "calib_mode": "auto_pa", "model_id": ["O1D", "O1E", "N9", "N10", "N11"],
 }
 
 # The X2D's prohibitions the list itself holds (`check_covered` keeps them so):
@@ -151,7 +151,7 @@ COVERED_RULES: dict[str, dict[str, Any]] = {
     "PLA Glow on the X2D's 0.2 mm nozzle (no profile)": _X2D_02_GLOW,
 }
 # The AMS check of filaments.py refuses Bambu's filaments of these types in an X2D's AMS --
-# every AMS an X2D carries is of Bambu Studio's types 1-4; an AMS 3H or AMS-B (6, 7) would
+# every AMS an X2D carries is of Bambu Studio's types 1-4; an AMS 3H or AMS 3P (6, 7) would
 # take PA6-CF there, and the rule would need its own check.
 _REFUSED_IN_AMS = frozenset({"PA6-CF", "PPA-CF"})
 

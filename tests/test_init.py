@@ -38,6 +38,7 @@ from tests.conftest import (
     A1_MINI,
     API_KEY,
     H2D,
+    P3C,
     SHORT_KEYS,
     URL,
     X1C,
@@ -63,6 +64,7 @@ from tests.conftest import (
     setup_integration,
     state_of,
     try_set_up,
+    with_p3c,
 )
 from tests.helpers import (
     details_are,
@@ -851,6 +853,28 @@ async def test_an_ams_serial_that_comes_late(
     await next_refresh(hass, freezer)
 
     assert [identifier for identifier in devices_by_identifier(hass, entry) if "_ams_" in identifier] == [ams_device(entry, X1C, 0)]
+
+
+async def test_an_ams_3p_waits_for_its_serial(
+    hass: HomeAssistant, bambuddy_api: SimpleNamespace, freezer: FrozenDateTimeFactory
+) -> None:
+    """A P3C BamBuddy reports before it read the versions: its AMS 3P (told
+    by its place) waits for its serial, then takes IDs after it."""
+    with_p3c(bambuddy_api)
+    status = bambuddy_api.statuses[P3C]
+    serial = status["ams"][0]["serial_number"]
+    firmware = status["firmware_version"]
+    status["ams"][0]["serial_number"] = ""
+    status["firmware_version"] = ""
+    entry = await set_up(hass, P3C)
+    assert not [identifier for identifier in devices_by_identifier(hass, entry) if "_ams_" in identifier]
+
+    status["ams"][0]["serial_number"] = serial
+    status["firmware_version"] = firmware
+    await next_refresh(hass, freezer)
+
+    assert [identifier for identifier in devices_by_identifier(hass, entry) if "_ams_" in identifier] == [ams_device(entry, P3C, 33)]
+    assert entity_id(hass, "sensor", ams_uid(entry, 33, "slot_1", P3C)) == "sensor.ams_3p_sn3p0000000001_slot_1"
 
 
 async def test_a_unit_with_a_serial_waits_for_its_type(
