@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import "../src/index";
 import { en } from "../src/translations/en";
 import {
+  COUNTED_TASKS,
   MAINTENANCE_TASKS,
   maintenanceSpec,
   mountFor,
@@ -100,6 +101,67 @@ describe("the maintenance dialog", () => {
     expect(text(find(card, "#dlg-title"))).toBe("Maintenance");
     const without = await withX1c({});
     expect(await openMenu(without.card)).not.toContain("Maintenance");
+  });
+
+  it("counted tasks say prints and grams", async () => {
+    const tasks = [...MAINTENANCE_TASKS, ...COUNTED_TASKS];
+    const when = (card: FakeCard): Record<string, string> => Object.fromEntries(rows(card).map(([name, said]) => [name, said]));
+    const en = when((await openMaintenance({ maintenance: maintenanceSpec({ tasks }) })).card);
+    expect([en["Purge the nozzle"], en["Dry the filament"], en["Wipe the nozzle"], en["Lubricate the Z screws"]]).toEqual([
+      "Due in 12 prints",
+      "120 g overdue",
+      "Due soon: in 1 print",
+      "Due in 1,250 g",
+    ]);
+    const de = when((await openMaintenance({ maintenance: maintenanceSpec({ tasks: [...tasks, ...COUNTED_TASKS.slice(0, 1).map((task) => ({ ...task, id: 26, name: "Two", due: true, left: -2 }))] }) }, {}, "de")).card);
+    expect([de["Purge the nozzle"], de["Dry the filament"], de["Wipe the nozzle"], de["Lubricate the Z screws"], de["Two"]]).toEqual([
+      "Fällig in 12 Drucken",
+      "120 g überfällig",
+      "Bald fällig: in 1 Druck",
+      "Fällig in 1.250 g",
+      "2 Drucke überfällig",
+    ]);
+  });
+
+  it("a task overdue by nothing yet is due now", async () => {
+    const now = [
+      { ...COUNTED_TASKS[0]!, id: 31, name: "Prints", due: true, left: 0 },
+      { ...COUNTED_TASKS[1]!, id: 32, name: "Grams", due: true, left: 0 },
+      { ...MAINTENANCE_TASKS[0]!, id: 33, name: "Hours", due: true, due_soon: false, unit: "hours" as const, left: -0.004 },
+    ];
+    for (const [language, said] of [["en", "Due now"], ["de", "Jetzt fällig"]] as const) {
+      const { card } = await openMaintenance({ maintenance: maintenanceSpec({ tasks: now }) }, {}, language);
+      expect(rows(card).map(([, when]) => when)).toEqual([said, said, said]);
+    }
+  });
+
+  it("a counted task never done shows its count and no note", async () => {
+    const done = MAINTENANCE_TASKS.filter((task) => task.last_done !== null);
+    const { card } = await openMaintenance({ maintenance: maintenanceSpec({ tasks: [...done, ...COUNTED_TASKS] }) });
+    expect(rows(card).find(([name]) => name === "Wipe the nozzle")?.[1]).toBe("Due soon: in 1 print");
+    expect(text(find(card, "dialog"))).not.toContain("BamBuddy counts from 0 h");
+  });
+
+  it("counted tasks sort after time tasks of the same rank", async () => {
+    const { card } = await openMaintenance({ maintenance: maintenanceSpec({ tasks: [...COUNTED_TASKS, ...MAINTENANCE_TASKS] }) });
+    expect(rows(card).map(([name]) => name)).toEqual([
+      "Clean carbon rods",
+      "Clean build plate",
+      "Dry the filament",
+      "Clean nozzle and hotend",
+      "Wipe the nozzle",
+      "Check belt tension",
+      "Wipe the camera",
+      // No interval counts as used up; then the smallest share left first.
+      "Odd task",
+      "Purge the nozzle",
+      "Lubricate the Z screws",
+    ]);
+    // The bar: a counted task's share used.
+    const bar = (name: string): string | null | undefined =>
+      findAll(card, ".maint-row").find((row) => text(row.querySelector(".maint-name")) === name)?.querySelector(".maint-bar span")?.getAttribute("style");
+    expect(bar("Purge the nozzle")).toBe("width: 76%");
+    expect(bar("Dry the filament")).toBe("width: 100%");
   });
 
   it("names BamBuddy's tasks in German", async () => {

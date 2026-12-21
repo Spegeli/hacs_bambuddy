@@ -31,6 +31,7 @@ from custom_components.bambuddy.models import (
     find_tray,
     heater_max,
     is_rack_ams,
+    maintenance_task,
     model_key,
     nozzle_type,
     printer_name,
@@ -930,3 +931,20 @@ def test_input_on_toolhead_on_the_p3c() -> None:
     """The P3C fed from an input: the tool on its toolhead (place 4) takes input 252."""
     feeding = {"0": {"ams_id": 254, "slot_id": 0, "has_filament": True}}
     assert active_tray(_p3c(extruder_slots=feeding)) == 252
+
+
+@pytest.mark.parametrize(
+    ("task", "unit", "left"),
+    [
+        ({"interval_type": "prints", "count_until_due": 12.6, "hours_until_due": 0.0}, "prints", 13),
+        ({"interval_type": "grams", "count_until_due": None, "hours_until_due": 0.0}, "grams", None),
+        ({"interval_type": "weeks", "hours_until_due": 3.25}, "hours", 3.2),
+        ({"hours_until_due": 7.0}, "hours", 7.0),
+    ],
+)
+def test_maintenance_task_units(task: dict[str, Any], unit: str, left: float | None) -> None:
+    """Prints and grams as whole counts, a count BamBuddy left out as none;
+    any other interval type stays hours, as before 1.4.0."""
+    result = maintenance_task(task)
+    assert (result["unit"], result["left"]) == (unit, left)
+

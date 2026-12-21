@@ -230,20 +230,34 @@ def maintenance_state(data: PrinterData) -> str | None:
     return "ok"
 
 
+# Interval types BamBuddy 1.4.0 counts in prints or grams: what is left in
+# `count_until_due`, the count in `interval_hours`.
+_COUNTED = frozenset({"prints", "grams"})
+
+
 def maintenance_task(task: dict[str, Any]) -> dict[str, Any]:
     """A task for the sensor's attributes: what is left (negative when
-    overdue) in hours, or days for a task BamBuddy counts in days."""
-    days = task.get("interval_type") == "days"
-    left = task.get("days_until_due") if days else task.get("hours_until_due")
+    overdue) in hours, or days, whole prints or whole grams for a task
+    BamBuddy counts so."""
+    kind = task.get("interval_type")
+    left: float | None
+    if kind in _COUNTED:
+        unit = kind
+        count = task.get("count_until_due")
+        left = round(count) if isinstance(count, int | float) else None
+    else:
+        unit = "days" if kind == "days" else "hours"
+        hours = task.get("days_until_due") if unit == "days" else task.get("hours_until_due")
+        left = round(hours, 1) if isinstance(hours, float) else hours
     due = bool(task.get("is_due"))
     return {
         "id": task.get("id"),
         "name": task.get("maintenance_type_name"),
         "due": due,
         "due_soon": bool(task.get("is_warning")) and not due,
-        "unit": "days" if days else "hours",
+        "unit": unit,
         "interval": task.get("interval_hours"),
-        "left": round(left, 1) if isinstance(left, float) else left,
+        "left": left,
         "last_done": _utc(task.get("last_performed_at")),
     }
 

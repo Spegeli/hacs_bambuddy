@@ -2,7 +2,8 @@
 // how many tasks are due -- and its dialog, the tasks overdue first, each
 // marked done after a question in its own row (the list stays open: a
 // first visit often marks several). BamBuddy counts a task never marked
-// done from 0 h: such a task says so instead of a huge number.
+// done from 0 h: such a task says so instead of a huge number. A task
+// BamBuddy counts in prints or grams (1.4.0) counts from its setup.
 import { html, nothing, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 
@@ -17,9 +18,9 @@ export interface MaintenanceTask {
   name: string;
   due: boolean;
   dueSoon: boolean;
-  unit: "hours" | "days";
+  unit: "hours" | "days" | "prints" | "grams";
   interval: number;
-  /** Hours or days left; negative when overdue. */
+  /** Hours, days, prints or grams left; negative when overdue. */
   left: number;
   done: boolean;
 }
@@ -68,7 +69,7 @@ function taskOf(item: unknown): MaintenanceTask | undefined {
     name: typeof task["name"] === "string" ? task["name"] : "",
     due,
     dueSoon: !due && task["due_soon"] === true,
-    unit: task["unit"] === "days" ? "days" : "hours",
+    unit: task["unit"] === "days" || task["unit"] === "prints" || task["unit"] === "grams" ? task["unit"] : "hours",
     interval: finiteOrZero(task["interval"]),
     left: finiteOrZero(task["left"]),
     done: typeof task["last_done"] === "string",
@@ -111,28 +112,54 @@ export function maintenanceChip(ctx: CardContext, open: () => void): TemplateRes
   </button>`;
 }
 
+/** A task BamBuddy counts in prints or grams, not in time. */
+const counted = (task: MaintenanceTask): boolean => task.unit === "prints" || task.unit === "grams";
+
 /** What is left: days as the card writes durations; print hours -- they
- * count only while the printer prints -- in hours, never as days. */
-function span(ctx: CardContext, task: MaintenanceTask, amount: number): string {
+ * count only while the printer prints -- in hours, never as days; prints
+ * and grams as counts ("in 12 Drucken" after "in": `after`). */
+function span(ctx: CardContext, task: MaintenanceTask, amount: number, after: boolean): string {
   const { hass } = ctx;
   const value = Math.abs(amount);
+  if (task.unit === "grams") return t(hass, "maint_grams", { n: formatNumber(hass, value) });
+  if (task.unit === "prints") {
+    const key = after ? "maint_prints_in" : "maint_prints";
+    return Math.round(value) === 1 ? t(hass, `${key}_one`) : t(hass, key, { n: formatNumber(hass, value) });
+  }
   if (task.unit === "days") return formatDuration(hass, value * 1440);
   return value < 24 ? formatDuration(hass, value * 60) : t(hass, "dur_h", { h: formatNumber(hass, Math.round(value)) });
 }
 
-function whenText(ctx: CardContext, task: MaintenanceTask): string {
-  const { hass } = ctx;
-  if (!task.done) return t(hass, "maint_never");
-  if (task.due) return t(hass, "maint_overdue", { time: span(ctx, task, task.left) });
-  if (task.dueSoon) return t(hass, "maint_soon", { time: span(ctx, task, task.left) });
-  return t(hass, "maint_in", { time: span(ctx, task, task.left) });
+/** Whether what is left reads 0 as the card writes it: whole prints and
+ * grams, minutes of time. */
+function readsZero(task: MaintenanceTask): boolean {
+  const value = Math.abs(task.left);
+  if (counted(task)) return Math.round(value) === 0;
+  return Math.round(value * (task.unit === "days" ? 1440 : 60)) === 0;
 }
 
-/** Overdue first, then due soon, then by what is left -- days as hours. */
+function whenText(ctx: CardContext, task: MaintenanceTask): string {
+  const { hass } = ctx;
+  // A counted task counts from its setup, never from 0: its count says it.
+  if (!task.done && !counted(task)) return t(hass, "maint_never");
+  // Due right at its interval: not "0 g overdue".
+  if (task.due && readsZero(task)) return t(hass, "maint_due_now");
+  if (task.due) return t(hass, "maint_overdue", { time: span(ctx, task, task.left, false) });
+  if (task.dueSoon) return t(hass, "maint_soon", { time: span(ctx, task, task.left, true) });
+  return t(hass, "maint_in", { time: span(ctx, task, task.left, true) });
+}
+
+/** Overdue first, then due soon, then the rest; within each, the tasks
+ * counted in time by what is left (days as hours), then those counted in
+ * prints or grams by the share of their interval left -- none for no
+ * interval. */
 function ordered(tasks: MaintenanceTask[]): MaintenanceTask[] {
   const rank = (task: MaintenanceTask): number => (task.due ? 0 : task.dueSoon ? 1 : 2);
   const hours = (task: MaintenanceTask): number => task.left * (task.unit === "days" ? 24 : 1);
-  return [...tasks].sort((a, b) => rank(a) - rank(b) || hours(a) - hours(b));
+  const share = (task: MaintenanceTask): number => (task.interval > 0 ? task.left / task.interval : 0);
+  const order = (a: MaintenanceTask, b: MaintenanceTask): number =>
+    Number(counted(a)) - Number(counted(b)) || (counted(a) ? share(a) - share(b) : hours(a) - hours(b));
+  return [...tasks].sort((a, b) => rank(a) - rank(b) || order(a, b));
 }
 
 export interface MaintenanceActions {
@@ -189,7 +216,7 @@ export function maintenanceContent(ctx: CardContext, dialog: MaintenanceDialog, 
   const canMark = !ctx.settings.readOnly;
   const hours = stateOf(hass, refs.printHours);
   return html`<h2 id="dlg-title">${t(hass, "maint_title")}</h2>
-    ${tasks.some((task) => !task.done) ? dialogNote(t(hass, canMark ? "maint_all_never" : "maint_all_never_hidden")) : nothing}
+    ${tasks.some((task) => !task.done && !counted(task)) ? dialogNote(t(hass, canMark ? "maint_all_never" : "maint_all_never_hidden")) : nothing}
     ${tasks.length
       ? html`<div class="maint-list">${repeat(tasks, (task) => task.id, (task) => taskRow(ctx, task, dialog, actions, canMark))}</div>`
       : ctx.unreachable

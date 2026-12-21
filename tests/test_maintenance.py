@@ -62,6 +62,33 @@ async def test_the_maintenance_of_a_printer(hass: HomeAssistant, bambuddy_api: S
     bambuddy_api.get_maintenance.assert_awaited_once_with(X1C)
 
 
+async def test_counted_tasks(hass: HomeAssistant, bambuddy_api: SimpleNamespace) -> None:
+    """BamBuddy 1.4.0 counts a task in prints or grams: what is left is
+    counted in them, whole; a counted task never marked done counts from its
+    setup and says so as a done one does."""
+    bambuddy_api.maintenance[X1C] = {**load_fixture("maintenance_counted.json"), "printer_id": X1C}
+    entry = await set_up(hass, X1C)
+
+    state = _maintenance(hass, entry)
+    assert state.state == "overdue"
+    assert (state.attributes["due_count"], state.attributes["due_soon_count"]) == (1, 1)
+    prints, grams, never, hours = state.attributes["tasks"]
+    assert prints == {
+        "id": 21,
+        "name": "Clean Build Plate",
+        "due": False,
+        "due_soon": False,
+        "unit": "prints",
+        "interval": 50.0,
+        "left": 12,
+        "last_done": "2026-12-01T09:00:00+00:00",
+    }
+    assert (grams["unit"], grams["left"], grams["due"], grams["interval"]) == ("grams", -120, True, 1000.0)
+    assert (never["unit"], never["left"], never["due_soon"], never["last_done"]) == ("prints", 1, True, None)
+    assert (hours["unit"], hours["left"], hours["due"], hours["due_soon"]) == ("hours", 120.0, False, False)
+    assert isinstance(prints["left"], int) and isinstance(grams["left"], int)
+
+
 @pytest.mark.parametrize(
     ("due", "soon", "expected"),
     [(False, True, "due_soon"), (False, False, "ok")],

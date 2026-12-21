@@ -406,7 +406,7 @@ export interface MaintenanceTask {
   name: string;
   due: boolean;
   due_soon: boolean;
-  unit: "hours" | "days";
+  unit: "hours" | "days" | "prints" | "grams";
   interval: number;
   left: number;
   last_done: string | null;
@@ -425,6 +425,17 @@ export const MAINTENANCE_TASKS: MaintenanceTask[] = [
   { id: 12, name: "Clean Nozzle/Hotend", due: false, due_soon: true, unit: "hours", interval: 100, left: 4, last_done: "2026-09-01T08:30:00+00:00" },
   { id: 14, name: "Clean Carbon Rods", due: true, due_soon: false, unit: "hours", interval: 100, left: -459.5, last_done: null },
   { id: 15, name: "Wipe the camera", due: false, due_soon: false, unit: "days", interval: 30, left: 20, last_done: "2026-10-07T09:00:00+00:00" },
+];
+
+/** Tasks BamBuddy 1.4.0 counts in prints or grams: one fine, one overdue,
+ * one due soon and never marked done (it counts from its setup), one in
+ * thousands of grams, one with no interval. */
+export const COUNTED_TASKS: MaintenanceTask[] = [
+  { id: 21, name: "Purge the nozzle", due: false, due_soon: false, unit: "prints", interval: 50, left: 12, last_done: "2026-12-01T09:00:00+00:00" },
+  { id: 22, name: "Dry the filament", due: true, due_soon: false, unit: "grams", interval: 1000, left: -120, last_done: "2026-11-20T18:15:00+00:00" },
+  { id: 23, name: "Wipe the nozzle", due: false, due_soon: true, unit: "prints", interval: 20, left: 1, last_done: null },
+  { id: 24, name: "Lubricate the Z screws", due: false, due_soon: false, unit: "grams", interval: 2000, left: 1250, last_done: "2026-10-01T12:00:00+00:00" },
+  { id: 25, name: "Odd task", due: false, due_soon: false, unit: "prints", interval: 0, left: 5, last_done: "2026-10-01T12:00:00+00:00" },
 ];
 
 export const maintenanceSpec = (overrides: Partial<MaintenanceSpec> = {}): MaintenanceSpec => ({
