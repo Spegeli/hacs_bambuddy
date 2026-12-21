@@ -51,10 +51,11 @@ logger:
 
 ### Tests and typing
 
-Tests use `pytest-homeassistant-custom-component`, whose harness does not run on Windows. Each of its releases pins one Home Assistant release; the suite runs against the newest stable Home Assistant that has one, never a beta, as CI does (see [Continuous integration](#continuous-integration)). `python .github/scripts/ha_version.py` names that release and its package release, `--plugin` the package release alone. `tests/requirements.txt` pins mypy and sets lower bounds for the rest. Install mypy from that file too, never with a bare `pip install mypy`: another mypy release can report errors CI does not, or miss ones it does. The tests and mypy need Python 3.14; the integration itself must still run on 3.13 (see [Things that are easy to get wrong](#things-that-are-easy-to-get-wrong)). On Linux or macOS, with Python 3.14:
+Tests use `pytest-homeassistant-custom-component`, whose harness does not run on Windows. Each of its releases pins one Home Assistant release; the suite runs against the newest stable Home Assistant that has one, never a beta, as CI does (see [Continuous integration](#continuous-integration)). `python .github/scripts/ha_version.py` names that release and its package release (as `home_assistant=` and `plugin=` lines a shell can `eval`), `--plugin` the package release alone. `tests/requirements.txt` pins mypy and sets lower bounds for the rest; the install takes Home Assistant's own pins of that release as constraints (its `package_constraints.txt`), so a package it pulls in without a bound stays at the release Home Assistant was tested with. Install mypy from that file too, never with a bare `pip install mypy`: another mypy release can report errors CI does not, or miss ones it does. The tests and mypy need Python 3.14; the integration itself must still run on 3.13 (see [Things that are easy to get wrong](#things-that-are-easy-to-get-wrong)). On Linux or macOS, with Python 3.14:
 
 ```bash
-pip install -r tests/requirements.txt "pytest-homeassistant-custom-component==$(python .github/scripts/ha_version.py --plugin)"
+eval "$(python .github/scripts/ha_version.py)"
+pip install -r tests/requirements.txt "pytest-homeassistant-custom-component==${plugin}" --constraint "https://raw.githubusercontent.com/home-assistant/core/${home_assistant}/homeassistant/package_constraints.txt"
 python -m pytest tests/ -q --cov=custom_components.bambuddy --cov-report=term-missing --cov-fail-under=95
 python -m mypy --strict
 ```
@@ -64,7 +65,7 @@ python -m mypy --strict
 The same in Docker, on any system, with the Python version and the requirements CI uses; each run installs them afresh, which takes a few minutes. On Windows, run it from PowerShell: Git Bash rewrites the mount path.
 
 ```bash
-docker run --rm -v "${PWD}:/workspace" -w /workspace python:3.14 sh -c 'git config --global --add safe.directory /workspace && pip install -q -r tests/requirements.txt pytest-homeassistant-custom-component==$(python .github/scripts/ha_version.py --plugin) && python -m pytest tests/ -q --cov=custom_components.bambuddy --cov-report=term-missing --cov-fail-under=95 && python -m mypy --strict'
+docker run --rm -v "${PWD}:/workspace" -w /workspace python:3.14 sh -c 'git config --global --add safe.directory /workspace && eval "$(python .github/scripts/ha_version.py)" && pip install -q -r tests/requirements.txt "pytest-homeassistant-custom-component==${plugin}" --constraint "https://raw.githubusercontent.com/home-assistant/core/${home_assistant}/homeassistant/package_constraints.txt" && python -m pytest tests/ -q --cov=custom_components.bambuddy --cov-report=term-missing --cov-fail-under=95 && python -m mypy --strict'
 ```
 
 On the minimum Home Assistant in `hacs.json`, as CI's second test job runs it (no coverage gate):

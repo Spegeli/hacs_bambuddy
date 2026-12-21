@@ -269,6 +269,8 @@ def test_the_checks_run_what_ci_promises():
         assert (
             'python -m pip install -r tests/requirements.txt'
             ' "pytest-homeassistant-custom-component==${PLUGIN}"'
+            ' --constraint "https://raw.githubusercontent.com/home-assistant/core/'
+            '${HOME_ASSISTANT}/homeassistant/package_constraints.txt"'
         ) in _script(job), job["name"]
     assert _python(floor) == "3.13"
     assert "python -m compileall" in _script(floor)
@@ -341,7 +343,13 @@ def test_hassfest_the_tests_and_mypy_check_one_home_assistant_release():
         [install] = [
             step for step in jobs[name]["steps"] if step.get("name") == "Install the test requirements"
         ]
-        assert install["env"] == {"PLUGIN": "${{ steps.ha.outputs.plugin }}"}, name
+        # Home Assistant's own pins: a package it pulls in without a bound
+        # (habluetooth 10 broke the test package's Bluetooth mock) stays
+        # at the release Home Assistant was tested with.
+        assert install["env"] == {
+            "HOME_ASSISTANT": "${{ steps.ha.outputs.home_assistant }}",
+            "PLUGIN": "${{ steps.ha.outputs.plugin }}",
+        }, name
     hassfest = jobs["Newest HA / Hassfest"]
     assert [step["uses"] for step in hassfest["steps"] if "uses" in step] == ["actions/checkout@v7"]
     [run] = [step for step in hassfest["steps"] if step.get("name") == "Run hassfest"]

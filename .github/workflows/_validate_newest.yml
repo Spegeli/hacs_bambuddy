@@ -54,10 +54,14 @@ jobs:
       - name: Find the newest stable Home Assistant
         id: ha
         run: python3 .github/scripts/ha_version.py >> "$GITHUB_OUTPUT"
+      # With Home Assistant's own pins: a package it pulls in without a bound
+      # stays at the release Home Assistant was tested with (habluetooth 10
+      # broke the test package's Bluetooth mock on 2026-12-21).
       - name: Install the test requirements
         env:
+          HOME_ASSISTANT: ${{ steps.ha.outputs.home_assistant }}
           PLUGIN: ${{ steps.ha.outputs.plugin }}
-        run: python -m pip install -r tests/requirements.txt "pytest-homeassistant-custom-component==${PLUGIN}"
+        run: python -m pip install -r tests/requirements.txt "pytest-homeassistant-custom-component==${PLUGIN}" --constraint "https://raw.githubusercontent.com/home-assistant/core/${HOME_ASSISTANT}/homeassistant/package_constraints.txt"
       - name: Run the tests
         run: >-
           python -m pytest tests/ -q
@@ -81,10 +85,12 @@ jobs:
       - name: Find the newest stable Home Assistant
         id: ha
         run: python3 .github/scripts/ha_version.py >> "$GITHUB_OUTPUT"
-      # Home Assistant included: mypy checks the integration against its types.
+      # Home Assistant included: mypy checks the integration against its types;
+      # with its own pins, as the tests.
       - name: Install the test requirements
         env:
+          HOME_ASSISTANT: ${{ steps.ha.outputs.home_assistant }}
           PLUGIN: ${{ steps.ha.outputs.plugin }}
-        run: python -m pip install -r tests/requirements.txt "pytest-homeassistant-custom-component==${PLUGIN}"
+        run: python -m pip install -r tests/requirements.txt "pytest-homeassistant-custom-component==${PLUGIN}" --constraint "https://raw.githubusercontent.com/home-assistant/core/${HOME_ASSISTANT}/homeassistant/package_constraints.txt"
       - name: Run mypy --strict
         run: python -m mypy --strict
