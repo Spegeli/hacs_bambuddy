@@ -61,7 +61,7 @@ New to a word such as AMS, HMS or K profile? The [Glossary](https://github.com/S
 ## 📋 Requirements
 
 - Home Assistant **2025.5** or newer
-- A running [BamBuddy](https://github.com/maziggy/bambuddy) server, version **1.2.5.7** or newer (an H3C needs **1.3.1**), that Home Assistant can reach — with your printers added in BamBuddy first (see [BamBuddy's documentation](https://wiki.bambuddy.cool)): the integration shows what BamBuddy manages
+- A running [BamBuddy](https://github.com/maziggy/bambuddy) server, version **1.2.5.7** or newer (an H3C needs **1.3.1**, a P3C **1.4.0**), that Home Assistant can reach — with your printers added in BamBuddy first (see [BamBuddy's documentation](https://wiki.bambuddy.cool)): the integration shows what BamBuddy manages
 - A BamBuddy API key with **Read Status**, **Control Printer** and **Manage Maintenance**; **Manage Inventory** is optional (see **Create an API key** under Configuration)
 - For the controls: the printer's **developer LAN mode** on — without it the printer ignores the commands BamBuddy passes on (see [Troubleshooting](https://github.com/Spegeli/hacs_bambuddy/blob/main/documentation/troubleshooting.md#printers-and-controls))
 - For the installation: the Marketplace (formerly HACS), part of Home Assistant from 2026.11 on, or [HACS](https://hacs.xyz) on an older one

@@ -26,7 +26,7 @@ An entity ID does not depend on what the printer is called, or on the language.
 | Switch-off after the print | `<model>_<serial>_<key>`, as the printer's | `switch.x1c_00m00a000000001_auto_off` |
 
 - **Yours** carry the model and serial of your printer or AMS unit. The device page shows the serial.
-- **A unit without a serial** — the AMS Lite on BamBuddy 1.2.5.7, or a unit BamBuddy reports as "N/A" — carries the printer's serial and its letter until BamBuddy reports its own ([AMS units](#ams-units)). The A2L's AMS Lite and the AMS 3H have no letter.
+- **A unit without a serial** — the AMS Lite on BamBuddy 1.2.5.7, or a unit BamBuddy reports as "N/A" — carries the printer's serial and its letter until BamBuddy reports its own ([AMS units](#ams-units)). The A2L's AMS Lite, the AMS 3H and the AMS 3P have no letter.
 - **A second BamBuddy server's** own entities end in `_2`, such as `sensor.bambuddy_total_prints_2`. Its printers' IDs carry their own serials; a printer set up in both entries gets `_2` in the second.
 - **A smart plug's** code is made from what the plug switches. Its IDs stay when the plug is renamed or moved to another printer, and go with what it switches ([Smart plugs](#smart-plugs)).
 - **A Tasmota plug's** code comes from its IP address: if that changes, the plug gets new entities and entity IDs. Give it a fixed address ([How a plug is known](smart-plugs.md#how-a-plug-is-known)).
@@ -113,10 +113,10 @@ The buttons act at once; only the dashboard card asks before it stops a print. P
 |---|---|---|
 | Part cooling fan | Fan | Every printer |
 | Auxiliary fan | Fan | Most printers; the stock X1 and the P1P have it disabled at first |
-| Left auxiliary fan | Fan | The X2D, and a P2S or H3C that reports it |
+| Left auxiliary fan | Fan | The X2D, and a P2S, H3C or P3C that reports it |
 | Right auxiliary fan | Fan | The X2D |
 | Chamber fan | Fan | The X1 series and the P1S; the P1P has it disabled at first |
-| Exhaust fan | Fan | The H2 series, the H3C, the X2D, a P2S with the External Exhaust Fan kit |
+| Exhaust fan | Fan | The H2 series, the H3C, the P3C, the X2D, a P2S with the External Exhaust Fan kit |
 | Hotend fan | Sensor | Its speed in % (Diagnostic) |
 | Airduct mode | Select | Cooling or Heating; *Laser mode* while the printer set it for its laser module (Configuration) |
 | Ventilation | Fan | Printers with an airduct: draws air through the chamber |
@@ -170,17 +170,17 @@ A sensitivity stays as set on the printer. The other checks are on or off only. 
 | AMS filament backup | Switch | With a spool out, the printer continues with a matching one (Configuration) |
 | AMS status | Sensor | What a filament change is doing: [the states](#print-status-stage-and-ams-status) |
 | Active filament | Sensor | The filament in use, or *None*; attributes as a [slot's](#slot-attributes) |
-| External spool | Sensor | The filament on the spool holder, or *Empty*; not on two-nozzle printers or the H3C (see below) |
+| External spool | Sensor | The filament on the spool holder, or *Empty*; not on two-nozzle printers, the H3C or the P3C (see below) |
 | Left external spool | Sensor | Two nozzles: the left spool holder |
 | Right external spool | Sensor | Two nozzles: the right spool holder |
-| External 1 … 9 | Sensor | H3C: the external input of each tool, numbered as on its screen |
-| PrintTool on toolhead | Sensor | H3C: the PrintTool on the toolhead (1 to 9), or *None* while all nine are in the rack |
-| PrintTool 1 … 9 | Sensor | H3C: each PrintTool's print time in hours, with its nozzle and what feeds it as attributes |
+| External 1 … 9 | Sensor | H3C (P3C: 1 … 7): the external input of each tool, numbered as on its screen |
+| PrintTool on toolhead | Sensor | H3C and P3C: the PrintTool on the toolhead (1 to 9, on the P3C 1 to 7), or *None* while all are in the rack |
+| PrintTool 1 … 9 | Sensor | H3C (P3C: 1 … 7): each PrintTool's print time in hours, with its nozzle and what feeds it as attributes |
 
 - *AMS filament backup* comes with the first AMS unit. A matching spool has the same brand, material and color: [Filament backup](ams-and-filament.md#filament-backup).
 - It reads *unknown* where BamBuddy cannot read it, on the A1 and P1 series before BamBuddy 1.3.0. Switching works all the same.
 - The external spool sensors carry the attributes of an [AMS slot](#slot-attributes). They have no `nozzle`, and `remaining` stays empty.
-- A *PrintTool* sensor belongs to a place in the H3C's rack: a tool moved to another place is read there. Its attributes: `nozzle_code` (such as `HS01`), `nozzle_diameter`, `nozzle_material`, `nozzle_flow` (`standard`, `high_flow`, `tpu_high_flow`, `tpu_285`), `filament_diameter` (1.75 or 2.85), `has_filament`, `on_toolhead`, `filament_color` and `fed_by` (`ams` while the AMS 3H is reported, else `external`). A place the rack does not report reads *unknown*.
+- A *PrintTool* sensor belongs to a place in the rack of the H3C or P3C: a tool moved to another place is read there. Its attributes: `nozzle_code` (such as `HS01`), `nozzle_diameter`, `nozzle_material`, `nozzle_flow` (`standard`, `high_flow`, `tpu_high_flow`, `tpu_285`), `filament_diameter` (1.75 or 2.85), `has_filament`, `on_toolhead`, `filament_color` and `fed_by` (`ams` while the AMS 3H or AMS 3P is reported, else `external`). `has_filament` is true where the rack says so, or where BamBuddy 1.4.0 and newer say the tool's slot is loaded. A place the rack does not report reads *unknown*: the P3C comes with five tools for seven places.
 
 ### Maintenance and messages
 
@@ -192,7 +192,7 @@ A sensitivity stays as set on the printer. The other checks are on or off only. 
 | Refresh status | Button | Asks the printer for its full status (Diagnostic) |
 | Door | Binary sensor | Open or closed, on printers with a door sensor |
 
-*Maintenance* has the attributes `tasks`, `due_count` and `due_soon_count`. Each task has its `id`, `name`, `due`, `due_soon`, `left`, `unit`, `interval` and `last_done`. How BamBuddy counts: [Maintenance](dashboard-card.md#maintenance).
+*Maintenance* has the attributes `tasks`, `due_count` and `due_soon_count`. Each task has its `id`, `name`, `due`, `due_soon`, `left`, `unit`, `interval` and `last_done`. `unit` is `hours`, `days`, `prints` or `grams`: from BamBuddy 1.4.0 a task can count prints or grams of filament, and `left` and `interval` are then in prints or grams. How BamBuddy counts: [Maintenance](dashboard-card.md#maintenance).
 
 *HMS errors* lists its messages in the attribute `errors`:
 
@@ -213,7 +213,7 @@ A sensitivity stays as set on the printer. The other checks are on or off only. 
 | Online | Binary sensor | Whether BamBuddy is connected to the printer |
 | Developer mode | Binary sensor | Whether the printer's [developer LAN mode](glossary.md#developer-lan-mode) is on |
 | SD card | Binary sensor | Whether a card is in |
-| USB drive | Binary sensor | Whether a drive is in; the P2S, X2D, H2 series and H3C have it instead of the SD card |
+| USB drive | Binary sensor | Whether a drive is in; the P2S, X2D, H2 series, H3C and P3C have it instead of the SD card |
 | Wired network | Binary sensor | Only the X1E and the H2D Pro, the printers with a port |
 | Wi-Fi signal | Sensor | In dBm; disabled at first on a printer that is on a cable at setup |
 | IP address | Sensor | The printer's address in BamBuddy |
@@ -235,7 +235,7 @@ A sensitivity stays as set on the printer. The other checks are on or off only. 
 
 ## AMS units
 
-Each [AMS](glossary.md#ams) unit is a device under its printer: **AMS**, **AMS 2 Pro**, **AMS HT**, **AMS Lite** or the H3C's **AMS 3H**. A unit is known by its serial number, which its device page shows. It keeps its device, entities and history wherever on the printer it is plugged in.
+Each [AMS](glossary.md#ams) unit is a device under its printer: **AMS**, **AMS 2 Pro**, **AMS HT**, **AMS Lite**, the H3C's **AMS 3H** or the P3C's **AMS 3P**. A unit is known by its serial number, which its device page shows. It keeps its device, entities and history wherever on the printer it is plugged in.
 
 Its IDs carry its model and serial, such as `sensor.ams_2_pro_19c06a000000001_slot_1`.
 
@@ -243,7 +243,7 @@ BamBuddy 1.2.5.7 reports no serial for the [AMS Lite](glossary.md#ams-lite) ([ma
 
 | Entity | Type | What it shows |
 |---|---|---|
-| Slot 1 … 4 | Sensor | The filament in the slot, or *Empty*. An AMS HT has one slot: *Slot 1*; an AMS 3H nine: *Slot 1 … 9* |
+| Slot 1 … 4 | Sensor | The filament in the slot, or *Empty*. An AMS HT has one slot: *Slot 1*; an AMS 3P seven: *Slot 1 … 7*; an AMS 3H nine: *Slot 1 … 9* |
 | Humidity | Sensor | Inside the unit; not the AMS Lite |
 | Temperature | Sensor | Inside the unit; not the AMS Lite |
 | Drying | Binary sensor | AMS 2 Pro, AMS HT and AMS 3H: *Drying* or *Not drying* |

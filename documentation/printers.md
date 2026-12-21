@@ -15,7 +15,8 @@ The integration knows some things by the model. Others it learns from what BamBu
 - **P2S:** it has no chamber heater. Its chamber row reads **Keep warm**: the airduct's heating mode keeps the warmth in. With the External Exhaust Fan kit it gets an exhaust fan, and ventilation runs that too ([Per model](chamber.md#per-model)). It starts drying from firmware 01.02.00.00.
 - **H2D Pro:** on BamBuddy 1.2.5.7 it has no *Chamber temperature* or *Chamber target temperature*, and its chamber row reads **Keep warm**. BamBuddy 1.3.0 reports them ([Known limitations](troubleshooting.md#known-limitations)).
 - **X1E:** on BamBuddy 1.2.5.7 it has no *Chamber target temperature*. From BamBuddy 1.3.0 the target takes up to 60 °C.
-- **H3C:** nine tools on one toolhead and an [AMS 3H](glossary.md#ams-3h) with nine slots, which dries two of them. It needs BamBuddy 1.3.1. Each tool has its own external input: *External 1* to *External 9*. While the printer does not detect its AMS 3H, it shows the AMS 3H's spools there, and so does the card. Beside a detected AMS 3H the card shows no input: they may still hold what they showed before, and each slot takes the settings of the tool it feeds; the 2.85 mm TPU tool's slot shows the spool of its input, where the printer reports a spool loaded through the bypass feed. Its *Exhaust fan* on the back wall runs the ventilation, as on the H2 series. The nine tools, *PrintTool 1* to *PrintTool 9*, show their nozzle and print time: [Dashboard card](dashboard-card.md#printtools) and [Entities](entities.md#filament).
+- **H3C:** nine tools on one toolhead and an [AMS 3H](glossary.md#ams-3h) with nine slots, which dries two of them. It needs BamBuddy 1.3.1. Each tool has its own external input: *External 1* to *External 9*. While the printer does not detect its AMS 3H, it shows the AMS 3H's spools there, and so does the card. Beside a detected AMS 3H the card shows no input: they may still hold what they showed before, and each slot takes the settings of the tool it feeds. An empty slot shows the spool of its tool's input where the printer reports one there, such as a spool fed through the bypass feed. Its *Exhaust fan* on the back wall runs the ventilation, as on the H2 series. The nine tools, *PrintTool 1* to *PrintTool 9*, show their nozzle and print time: [Dashboard card](dashboard-card.md#printtools) and [Entities](entities.md#filament).
+- **P3C:** an H3C with seven places for tools, five of them fitted as delivered, and an [AMS 3P](glossary.md#ams-3p) with seven slots. It needs BamBuddy 1.4.0. It has *PrintTool 1* to *PrintTool 7* and *External 1* to *External 7*, and its inputs and slots work as the H3C's; a place without a tool reads *unknown*. The AMS 3P has no motor to feed: for a load the printer fetches the slot's tool and asks on its screen for the filament to be pushed in by hand. It has no chamber heater: its chamber row reads **Keep warm**, as the P2S's, and its *Exhaust fan* runs the ventilation.
 - **The A series (A1 mini, A1, A2L):** open frames, so no door sensor, chamber values or airduct. The camera is a chamber image at 5 frames a second at most, and the build plate detection knows the position only. The A1 and the A1 mini dry only from the printer's screen.
 
 ## Hardware at a glance
@@ -29,7 +30,7 @@ The integration knows some things by the model. Others it learns from what BamBu
 | P2S, H2S | yes | Chamber light | Wi-Fi only | USB drive | no |
 | X2D, H2D, H2C | yes | Chamber light | Wi-Fi only | USB drive | yes |
 | H2D Pro | yes | Chamber light | Ethernet port | USB drive | yes |
-| H3C | yes | Chamber light | Wi-Fi only | USB drive | no |
+| H3C, P3C | yes | Chamber light | Wi-Fi only | USB drive | no |
 
 - **The A1 mini, A1, A2L and P1P** are [open frames](glossary.md#open-frame); the others are enclosed.
 - **Two nozzles** give left and right versions of the nozzle and external spool entities.
@@ -42,7 +43,7 @@ The integration knows some things by the model. Others it learns from what BamBu
 | Model | [Airduct](glossary.md#airduct) | Chamber temperature *(reported)* | Chamber heater *(reported)* |
 |---|---|---|---|
 | A1 mini, A1, A2L, P1P, P1S | no | no | no |
-| P2S | yes | yes | no |
+| P2S, P3C | yes | yes | no |
 | X1, X1C | no | yes | no |
 | X1E | no | yes | from BamBuddy 1.3.0 |
 | X2D, H2S, H2D, H2C | yes | yes | yes |
@@ -63,12 +64,12 @@ The integration knows some things by the model. Others it learns from what BamBu
 | P2S | yes | yes | if reported | no | no | if reported |
 | X2D | yes | no | yes | if reported | no | yes |
 | H2S, H2D, H2D Pro, H2C | yes | yes | no | no | no | yes |
-| H3C | yes | yes | if reported | no | no | yes |
+| H3C, P3C | yes | yes | if reported | no | no | yes |
 
 - **Fan speeds** are in %, settable, in steps of 10 as Bambu's apps show them.
 - **Disabled at first:** the stock X1 has no [auxiliary fan](glossary.md#auxiliary-fan), and the P1P neither that nor a chamber fan. Kits add them and BamBuddy cannot tell, so the entities exist, disabled ([turn one on](entities.md#disabled-entities)).
 - **If reported:** the entity comes once BamBuddy reports the fan, a moment after it connects. On the P2S that is the External Exhaust Fan kit, or the left auxiliary fan as an accessory.
-- **The left auxiliary fan** column shows the known cases: built into the X2D, an accessory on the P2S, and the H3C, which reports it.
+- **The left auxiliary fan** column shows the known cases: built into the X2D, an accessory on the P2S, and the H3C, which reports it. The P3C has it as the H3C, by Bambu Studio's list of its fans.
 - **The X2D** has a left and a right auxiliary fan, and no plain *Auxiliary fan*.
 - **The base P2S** has neither a chamber fan nor an exhaust fan.
 
@@ -82,7 +83,7 @@ The target entities take these values, in °C. Their lowest value (0 °C, 32 °F
 |---|---|---|---|---|---|
 | A1 mini, A2L | 300 | 300 | 80 | 80 | no target |
 | A1, P1P, P1S | 300 | 300 | 100 | 100 | no target |
-| P2S | 300 | 300 | 110 | 110 | no target |
+| P2S, P3C | 300 | 300 | 110 | 110 | no target |
 | X1, X1C | 300 | 300 | 120 | 120 | no target |
 | X1E | 320 | 320 | 110 | 110 | 60 |
 | X2D | 300 | 300 | 120 | 120 | 65 |
@@ -97,7 +98,7 @@ The target entities take these values, in °C. Their lowest value (0 °C, 32 °F
 | Model | Most frames a second | What BamBuddy streams | *Camera frame rate* entity |
 |---|---|---|---|
 | A1 mini, A1, A2L, P1P, P1S | 5 | chamber image | no |
-| P2S, X1, X1C, X1E, X2D, H2S, H2D, H2D Pro, H2C, H3C | 30 | camera stream | yes |
+| P2S, X1, X1C, X1E, X2D, H2S, H2D, H2D Pro, H2C, H3C, P3C | 30 | camera stream | yes |
 
 - ***Camera frame rate*** goes from 5 up, in steps of 5. More: [Camera](dashboard-card.md#camera).
 - **An external camera** set in BamBuddy's printer settings gives 15 on every model, so an A1 with one gets the entity too.
@@ -112,14 +113,14 @@ The printer's own detection, not BamBuddy's. Each is a switch the model has or d
 | A1 mini, A1, A2L | no | no | position only | no | no | no | no |
 | P1P, P1S | no | no | no | no | no | no | no |
 | X1, X1C, X1E | yes | yes | position only | no | no | no | no |
-| P2S, X2D, H2S, H3C | no | no | yes | yes | yes | yes | no |
+| P2S, X2D, H2S, H3C, P3C | no | no | yes | yes | yes | yes | no |
 | H2D, H2D Pro, H2C | no | no | yes | yes | yes | yes | yes |
 | H2D before firmware 01.01.02.08 | yes | no | yes | no | no | no | no |
 
 - ***position only*** is the entity *Build plate position detection*, *yes* in that column *Build plate detection*.
 - **The P1P and P1S have none,** so the card shows no print options for them.
 - **An H2D of unknown firmware** counts as a current one.
-- **The H3C's nozzle clumping detection** is taken from Bambu's list of its features; Bambu Studio names no clump calibration for it.
+- **The H3C's nozzle clumping detection** is taken from Bambu's list of its features; Bambu Studio names no clump calibration for it. The P3C has the H3C's detections, as Bambu Studio lists the same for both.
 - **Sensitivity:** where a detection has one (AI print monitoring and the spaghetti, purge chute pile-up, nozzle clumping and air printing detection), it stays as set on the printer. The build plate and first layer checks are on or off only.
 
 ## Drying from Home Assistant
@@ -137,10 +138,11 @@ For an [AMS 2 Pro](glossary.md#ams-2-pro), [AMS HT](glossary.md#ams-ht) or [AMS 
 | X2D | On any firmware; during a print from 01.01.00.00 |
 | H2D | From firmware 01.02.30.00; during a print from 01.03.00.00 |
 | H2D Pro | On any firmware; during a print from 01.02.00.00 |
-| H3C | On any firmware; not during a print |
+| H3C, P3C | On any firmware; not during a print |
 
 - **On any firmware** means BamBuddy names no minimum firmware.
 - **During a print** is what BamBuddy reports by firmware. A printer that cannot dry during a print refuses, and the integration says so.
+- **The P3C's AMS 3P** does not dry from Home Assistant: its dryer is a module of its own, which BamBuddy does not report yet. Another unit on the P3C, such as an AMS HT, dries as on any printer.
 - **These are BamBuddy's numbers.** Bambu's [drying page](https://wiki.bambulab.com/en/ams-2-pro/manual/drying-function) lists fewer printers.
 
 ## AMS units per printer
@@ -155,10 +157,11 @@ These are the printers' limits, not the integration's: it shows the units BamBud
 | A1, A1 mini | 4 in all (AMS, AMS 2 Pro, AMS HT; firmware 01.07.00.00 and Bambu's A1 series AMS hub), or one AMS Lite on its own |
 | A2L | 4 AMS and one AMS Lite |
 | H3C | its AMS 3H |
+| P3C | its AMS 3P, and up to 4 AMS units through PrintTool 1 |
 
-Source: Bambu's [AMS compatibility guide](https://wiki.bambulab.com/en/ams/manual/multi-model-AMS-compatibility-guide).
+Source: Bambu's [AMS compatibility guide](https://wiki.bambulab.com/en/ams/manual/multi-model-AMS-compatibility-guide); for the P3C, Bambu's [launch post](https://forum.bambulab.com/t/bambu-lab-p3c-is-here-tool-changer-now-standard/263276).
 
-An AMS HT has [one slot](entities.md#ams-units), an AMS 3H nine, the others four.
+An AMS HT has [one slot](entities.md#ams-units), an AMS 3P seven, an AMS 3H nine, the others four. On the H3C and the P3C, Home Assistant loads and unloads only the slots of the AMS 3H or AMS 3P: [Load and unload](ams-and-filament.md#load-and-unload).
 
 ## What depends on firmware or on BamBuddy's report
 
@@ -197,6 +200,7 @@ BamBuddy may store a printer under a code. Device names then say the model, and 
 | H2D Pro | `O1E`, `O2D` |
 | H2C | `O1C`, `O1C2` |
 | H3C | `N10` |
+| P3C | `N11` |
 
 ## See also
 

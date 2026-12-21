@@ -36,7 +36,7 @@ The actions' fields are in °C, whatever unit Home Assistant uses: `temperature`
 | `bambuddy.home_axes` | `device_id` | Moves all axes to their home position |
 | `bambuddy.extrude` | `device_id`, `distance` | Extrudes, or retracts with a negative length |
 | `bambuddy.load_filament` | `entity_id` | Loads a slot's filament |
-| `bambuddy.unload_filament` | `device_id`, or `entity_id` of an AMS 3H slot | Unloads the filament in the nozzle, or one H3C PrintTool |
+| `bambuddy.unload_filament` | `device_id`, or `entity_id` of an AMS 3H or AMS 3P slot | Unloads the filament in the nozzle, or one PrintTool of an H3C or P3C |
 | `bambuddy.set_filament` | `entity_id`, `filament`, `color`, `k_profile` | Tells the printer what a spool without a chip holds |
 | `bambuddy.get_k_profiles` | `entity_id` | Lists the printer's K calibrations for the slot; a response only |
 | `bambuddy.get_filaments` | `entity_id` | Lists the filaments Bambu Studio offers for the slot; a response only |
@@ -54,7 +54,7 @@ The actions' fields are in °C, whatever unit Home Assistant uses: `temperature`
 | `bambuddy.mark_maintenance_done` | `device_id`, `task_id` | Marks a maintenance task done |
 
 - `device_id` is the printer's device, or the AMS unit's for the drying actions.
-- `entity_id` is a slot, external spool or H3C input (*External 1* to *External 9*) sensor, in the action's data, not as a `target`. It takes one slot.
+- `entity_id` is the sensor of a slot or an external spool, or on an H3C or P3C the sensor of an input (*External 1* to *External 9*, on the P3C to *External 7*). It goes in the action's data, not as a `target`, and takes one slot.
 - An action that gives only a response needs `response_variable` in an automation.
 
 ```yaml
@@ -98,15 +98,18 @@ Refused:
 
 - For an empty slot.
 - From an AMS HT with BamBuddy before 1.3.0: only 1.3.0 and newer load from it.
-- From an H3C's external input: BamBuddy 1.3.1 does not load from them, and passes on its own refusal.
-- For the AMS 3H slot or the external input that feeds the H3C's 2.85 mm TPU tool: load that at the printer through the bypass feed (*Load External*).
+- On an H3C or P3C while its AMS 3H or AMS 3P is reported, or no unit at all: from an external input or another unit, such as an AMS HT. BamBuddy then loads only the AMS 3H's or AMS 3P's slots; load the others at the printer. Otherwise BamBuddy may refuse an external input itself, and the action passes on its refusal.
+- For an AMS 3H or AMS 3P slot whose place in the rack holds no PrintTool, such as the P3C's places 6 and 7 as delivered.
+- For the slot or the external input that feeds a 2.85 mm TPU tool: load that at the printer through the bypass feed (*Load External*).
 - From an AMS slot on a printer with the [Filament Track Switch](glossary.md#filament-track-switch): such a load must name the nozzle, which this action does not ask. Load it on the printer or in BamBuddy. The external spools load.
 
 ### `bambuddy.unload_filament`
 
 Unloads the filament in the nozzle. On a two-nozzle printer, that is the active one.
 
-With `entity_id`, the sensor of an H3C's AMS 3H slot, it unloads that slot's PrintTool instead: the printer fetches the tool, heats it and cuts the filament; the rest is pulled out at the AMS by hand. It is refused while a print runs or is paused, for a slot whose tool holds no filament, for the slot before the 2.85 mm TPU tool, and for any slot but an AMS 3H's. With both fields, they must name the same printer.
+With `entity_id`, the sensor of a slot of an AMS 3H (H3C) or AMS 3P (P3C), it unloads that slot's PrintTool instead: the printer fetches the tool, heats it and cuts the filament; the rest is pulled out at the AMS by hand. It is refused while a print runs or is paused, for a slot whose tool holds no filament, for the slot before a 2.85 mm TPU tool, and for any slot but an AMS 3H's or AMS 3P's. With both fields, they must name the same printer.
+
+Without `entity_id` on an H3C or P3C whose AMS 3H or AMS 3P is reported, or that reports no unit at all, it is refused while another unit or an external input feeds the toolhead: BamBuddy then unloads only the AMS 3H's or AMS 3P's slots.
 
 ### `bambuddy.set_filament`
 
@@ -207,7 +210,7 @@ Each spool has its `id`, `name`, `brand`, `material`, `color_name`, `remaining_g
 | `fits` | `null` if it can go here, else the reason below |
 | `printing` | The printer's name, with `fits` `printing` |
 
-A `place` that is another slot has `printer_id`, `printer_name`, `ams_id`, `tray_id`, `ams_label` and `same_printer`; an external place also has `input` (an H3C input, by the tool it feeds) or `side` (`left` or `right` on a two-nozzle printer).
+A `place` that is another slot has `printer_id`, `printer_name`, `ams_id`, `tray_id`, `ams_label` and `same_printer`; an external place also has `input` (an input of an H3C or P3C, by the tool it feeds) or `side` (`left` or `right` on a two-nozzle printer).
 
 | `fits` | Why the spool cannot go here |
 |---|---|
@@ -256,7 +259,7 @@ Other printers' jobs keep their places. Needs a key with **Manage Queue**.
 
 ### `bambuddy.start_drying`
 
-Dries an AMS 2 Pro's, AMS HT's or AMS 3H's filament. The AMS 3H dries its drying zone, and the action names the zone's filament, so BamBuddy cools it down to suit.
+Dries an AMS 2 Pro's, AMS HT's or AMS 3H's filament, not an AMS 3P's. The AMS 3H dries its drying zone, and the action names the zone's filament, so BamBuddy cools it down to suit.
 
 - `device_id`: the AMS unit.
 - `temperature`: 45 to 85 °C; an AMS 2 Pro reaches at most 65 °C.

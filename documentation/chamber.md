@@ -4,7 +4,7 @@ Heat or ventilate the chamber of a printer with an airduct, and see what locks w
 
 [← Documentation](README.md)
 
-**Needs:** a printer with an [airduct](glossary.md#airduct): the P2S, the X2D, the H2 series or the H3C. Other printers: [Chamber in Printers](printers.md#chamber).
+**Needs:** a printer with an [airduct](glossary.md#airduct): the P2S, the X2D, the H2 series, the H3C or the P3C. Other printers: [Chamber in Printers](printers.md#chamber).
 
 Everything here is in the card's Control tab, in the block **Heating and ventilation** (in the card editor, the section *Heating and ventilation*).
 
@@ -27,7 +27,7 @@ The chamber's row has − and + in steps of 5 and a power switch. It starts at 4
 - A running job may set the target again.
 - The chamber's switch stays during a print: turning it off ends no print.
 
-The P2S has no heater. Its row reads **Keep warm**, on or off; on puts the airduct in heating mode, which keeps the warmth in.
+The P2S and the P3C have no heater. Their row reads **Keep warm**, on or off; on puts the airduct in heating mode, which keeps the warmth in.
 
 ## Ventilating
 
@@ -78,6 +78,7 @@ What the chamber and its ventilation are on each model:
 | X2D | Heater, up to 65 °C | Right [auxiliary fan](glossary.md#auxiliary-fan) and exhaust fan | The right fan filters |
 | H3C | Heater, up to 65 °C | Exhaust fan | — |
 | P2S | **Keep warm**, no heater | Auxiliary fan; with the External Exhaust Fan kit also its exhaust fan | The auxiliary fan circulates through the filter |
+| P3C | **Keep warm**, no heater | Exhaust fan | The exhaust fan filters |
 
 The X2D's right auxiliary fan and the P2S's kit join once BamBuddy reports them. An H2D Pro on BamBuddy 1.2.5.7 has no chamber target or chamber temperature: see [Known limitations](troubleshooting.md#known-limitations). Until BamBuddy reports the heater, its row reads **Keep warm**, as on the P2S.
 

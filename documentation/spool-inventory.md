@@ -20,7 +20,7 @@ The inventory here is BamBuddy's own [spool inventory](glossary.md#spool-invento
 
 ## What the card shows
 
-A slot with a spool from the inventory names it below the slot's filament, with what is left of it, such as *89 % · 886 g*. A spool for 2.85 mm filament (the H3C's TPU tool) says so first: *2.85 mm · 89 % · 886 g*. The filled part of the slot's color follows that figure.
+A slot with a spool from the inventory names it below the slot's filament, with what is left of it, such as *89 % · 886 g*. A spool for 2.85 mm filament (a TPU tool of the H3C or P3C) says so first: *2.85 mm · 89 % · 886 g*. The filled part of the slot's color follows that figure.
 
 | You see | Meaning |
 |---|---|

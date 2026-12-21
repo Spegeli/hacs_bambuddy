@@ -21,7 +21,7 @@ The other options can stay as they are. The groups **General**, **Status**, **Co
 
 ## Head and chips
 
-The head shows the printer's name in BamBuddy, its model, nozzle and print hours (on the H3C no nozzle: **Printer information** lists its nine PrintTools), and a button for the light.
+The head shows the printer's name in BamBuddy, its model, nozzle and print hours (on the H3C and the P3C no nozzle: **Printer information** lists their PrintTools), and a button for the light.
 
 The ⋮ menu holds **Printer information**, **Maintenance**, **Refresh status** and **Check connection**. For admins it also holds **Open device page**.
 
@@ -63,7 +63,7 @@ These sections follow, in the order you choose:
 | Up next | The job BamBuddy starts next from its [print queue](print-queue.md), with its button; how many jobs wait for a release, how many more wait, and **Open queue**. While every job waits for something, the first one. Only while a job waits, also with the printer offline |
 | Power | The printer's [smart plugs](smart-plugs.md#in-the-card) and the switch-off after the print |
 | Temperatures | Each heater with its target; a tap sets it |
-| PrintTools | The H3C's nine PrintTools; see [PrintTools](#printtools). Only on the H3C |
+| PrintTools | The PrintTools of the H3C (nine) or the P3C (seven); see [PrintTools](#printtools). Only on those two |
 | AMS and filament | Each unit's colors, what is left, model, humidity and temperature; a tap opens the Filament tab |
 | Fans | Each fan's speed; a tap sets it |
 | Print speed | Silent, Standard, Sport or Ludicrous; only during a print |
@@ -80,7 +80,7 @@ After a print, BamBuddy's queue waits for an empty plate. The card then says so:
 
 ### PrintTools
 
-The H3C's nine PrintTools, above the AMS: a tile each, with the color of the filament that feeds it and its number. The tool on the toolhead is outlined. A tile's tooltip names its nozzle, the filament size, its print time and whether it holds filament; a tap opens the tool: its nozzle, the filament it takes, what feeds it, its print time and whether it is on the toolhead. A place the printer does not report shows a dash.
+The PrintTools of the H3C or the P3C, above the AMS: a tile for each place, nine on the H3C and seven on the P3C, with the color of the filament that feeds it and its number. The tool on the toolhead is outlined. A tile's tooltip names its nozzle, the filament size, its print time and whether it holds filament; a tap opens the tool: its nozzle, the filament it takes, what feeds it, its print time and whether it is on the toolhead. A place the printer does not report shows a dash: the P3C comes with five tools for its seven places.
 
 ## Control
 
@@ -161,6 +161,7 @@ The dialog lists each message with its code; below them, one link opens Bambu La
 - **Mark a task done:** tap **Done** in its row and confirm there. The count starts over.
 - **Set up tasks and intervals:** in BamBuddy.
 - **Tasks never marked done:** BamBuddy counts them from 0 hours, so a printer with print hours shows them overdue. Mark what you have done already.
+- **Tasks counted in prints or grams** (BamBuddy 1.4.0 and newer) say what is left in prints or grams of filament, such as *Due in 12 prints* or *120 g overdue*. A task that has just reached its interval reads *Due now*. BamBuddy counts such a task from when it was set up, an older one from the update to 1.4.0, also before it is first marked done.
 
 The sensor *Maintenance* reads *OK*, *Due soon* or *Overdue*, and lists the tasks in its attribute `tasks`, with the counts in `due_count` and `due_soon_count`. It is read every 10 minutes and after a print. A read can write to BamBuddy's database: BamBuddy adds missing default tasks.
 
@@ -205,6 +206,7 @@ A locked control says why beside it. All of them wait while the printer is offli
 | **Load**, **Unload** | A print runs (a paused print allows them) | Pause the print to change the filament. |
 | **Load**, **Unload**, the slot's ✏️ | A filament change runs | Wait until the filament change is done. |
 | **Load** on an AMS HT | BamBuddy is older than 1.3.0 (said after the tap) | Update BamBuddy, or load filament from the AMS HT on the printer's screen. |
+| **Load**, **Unload** on another unit of an H3C or P3C | Its AMS 3H or AMS 3P is reported | This unit loads and unloads only on the printer itself. |
 | **Reset slot**, **Read the chip again** | A print runs (a paused print allows them) | Pause the print first to reset the slot or read its chip again. |
 | **Read the chip again** | Filament is loaded | Re-reading the chip works only while no filament is loaded. |
 | Power switch of nozzles and bed | A print runs or is paused | Hidden: turning a heater off would end the print |
@@ -252,11 +254,11 @@ ams_folding: folded
 What the table leaves out:
 
 - **`printer`:** the ID is the last part of the address of the printer's device page (`…/config/devices/device/<ID>`).
-- **`status_blocks`:** the job always stays on top. Print controls and print speed show only while a print runs or is paused, power only for a printer with a smart plug, `tools` only on the H3C, `queue` only while a job waits. A list saved before `tools` or `queue` came does not show them: add them in the editor.
+- **`status_blocks`:** the job always stays on top. Print controls and print speed show only while a print runs or is paused, power only for a printer with a smart plug, `tools` only on the H3C and the P3C, `queue` only while a job waits. A list saved before `tools` or `queue` came does not show them: add them in the editor.
 - **`header_chips`:** door, storage and drying show only while they matter, with one chip for all drying units. Power shows only for a printer with a smart plug. Chips never cut their text: more chips take more rows, and each shows its full text as a tooltip.
 - **`compact_chips`:** *OK* instead of *HMS OK*, and *3* instead of *Maintenance: 3 due*. An update shows the version it brings, drying its time (*2×* before it for several units), and a plug its power or its state in a word. An open door and missing storage show as their icon. A tooltip shows the full text, and screen readers read it out.
 - **`start_view`:** Status where that tab is hidden; the editor warns when its options hide it.
-- **`show_external_spool`:** one the printer or its running job feeds from shows all the same. On the H3C see [The external spool](ams-and-filament.md#the-external-spool).
+- **`show_external_spool`:** one the printer or its running job feeds from shows all the same. On the H3C and the P3C see [The external spool](ams-and-filament.md#the-external-spool).
 - **`assign_scanned_spool`:** not where the dialog warns, the spool is in another slot, or a running print feeds the slot.
 
 ### The editor
