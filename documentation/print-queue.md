@@ -47,7 +47,9 @@ Before it starts a job, BamBuddy checks the filament it needs against the spools
 > AMS A, slot 2 (PLA): 48 g needed, 20 g left.
 > Release anyway?
 
-**Release anyway** releases it without the check, as BamBuddy's own *Print anyway* does. BamBuddy 1.3.2 also says when a filament the job needs is loaded in no slot.
+**Release anyway** releases it without the check, as BamBuddy's own *Print anyway* does.
+
+From BamBuddy 1.3.2 the check also finds a filament the job needs that is loaded in no slot. The card names it first, such as *Loaded in no slot: PETG.* With BamBuddy 1.4.1 and newer the same question lists the spools that are too short as well, because **Release anyway** skips both checks. An older BamBuddy reports only one of the two at a time, and **Release anyway** then skips the other check without asking.
 
 - Spools BamBuddy has no remainder for (not in its inventory) are not counted: they never warn, and they do not help either.
 - With the printer's [filament backup](ams-and-filament.md#filament-backup) on, BamBuddy adds up spools of the same Bambu Studio profile and the same color. A backup spool it has no remainder for adds nothing, so the warning can come although the printer would switch to it.

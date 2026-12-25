@@ -239,7 +239,7 @@ Needs a key with **Manage Queue**. Refused:
 
 - For a job that waits for nothing to release (it starts once the printer is free).
 - For a job whose file was sliced for a model this printer cannot print.
-- When BamBuddy finds too little filament (`queue_filament_short`, the slots in the placeholder `slots`) or a filament loaded in no slot (`queue_filament_missing`), unless `ignore_filament`.
+- When BamBuddy finds too little filament (`queue_filament_short`, the slots in the placeholder `slots`) or a filament loaded in no slot (`queue_filament_missing`, the filaments in `materials`), unless `ignore_filament`. BamBuddy 1.4.1 and newer report a filament in no slot together with the job's short spools: `queue_filament_missing_short`, with both placeholders.
 - For another user's job, a job awaiting review in BamBuddy, or a job BamBuddy starts right now.
 
 ### `bambuddy.cancel_queue_job`

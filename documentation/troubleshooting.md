@@ -108,6 +108,8 @@ Each heading is the message as the form or the entry shows it.
 
 Check BamBuddy's own printer page too: if it cannot control the printer, neither can Home Assistant.
 
+**H3C: a nozzle temperature does nothing.** Up to BamBuddy 1.4.0, BamBuddy sends the nozzle temperature in a form the H3C ignores, whatever its mode ([maziggy/bambuddy#3962](https://github.com/maziggy/bambuddy/issues/3962)). BamBuddy 1.4.1 sends one the H3C takes. Update BamBuddy, or set the temperature at the printer until then.
+
 ### BamBuddy did not answer in time, or refused the command
 
 **Cause:** BamBuddy took longer than 10 seconds, or said no. A command that timed out may still reach the printer.
