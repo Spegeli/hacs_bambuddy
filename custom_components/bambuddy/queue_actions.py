@@ -88,29 +88,42 @@ def _grams(value: Any) -> str:
     return f"{round(value)}" if isinstance(value, (int, float)) else "?"
 
 
+def _short_spools(data: dict[str, Any]) -> tuple[str, str] | None:
+    """BamBuddy's `deficit`: the short spools in words and for the card; none without one."""
+    rows = [row for row in data.get("deficit") or [] if isinstance(row, dict)]
+    if not rows:
+        return None
+    deficit = [
+        {
+            "ams_id": row.get("ams_id"),
+            "tray_id": row.get("tray_id"),
+            "type": row.get("filament_type") or "",
+            "required": row.get("required_grams"),
+            "remaining": row.get("remaining_grams"),
+        }
+        for row in rows
+    ]
+    slots = "; ".join(
+        " ".join(part for part in (_slot_name(r["ams_id"], r["tray_id"]), r["type"]) if part)
+        + f" {_grams(r['required'])}/{_grams(r['remaining'])} g"
+        for r in deficit
+    )
+    return slots, json.dumps(deficit, separators=(",", ":"))
+
+
 def _filament_refusal(data: dict[str, Any]) -> HomeAssistantError | None:
-    """BamBuddy's 409s: too little filament (by slot), or a filament in no slot."""
+    """BamBuddy's 409s: too little filament (by slot), or a filament in no slot.
+    From 1.4.1 a filament in no slot comes with the short spools of the same
+    job (#3966), which Release anyway skips as well."""
     if data.get("code") == "insufficient_filament":
-        rows = [row for row in data.get("deficit") or [] if isinstance(row, dict)]
-        deficit = [
-            {
-                "ams_id": row.get("ams_id"),
-                "tray_id": row.get("tray_id"),
-                "type": row.get("filament_type") or "",
-                "required": row.get("required_grams"),
-                "remaining": row.get("remaining_grams"),
-            }
-            for row in rows
-        ]
-        slots = "; ".join(
-            " ".join(part for part in (_slot_name(r["ams_id"], r["tray_id"]), r["type"]) if part)
-            + f" {_grams(r['required'])}/{_grams(r['remaining'])} g"
-            for r in deficit
-        )
-        return refuse("queue_filament_short", slots=slots, deficit=json.dumps(deficit, separators=(",", ":")))
+        slots, deficit = _short_spools(data) or ("", "[]")
+        return refuse("queue_filament_short", slots=slots, deficit=deficit)
     if data.get("code") == "unmatched_filament":
         missing = [str(item) for item in data.get("missing") or []]
-        return refuse("queue_filament_missing", materials=", ".join(missing), missing=json.dumps(missing))
+        said = {"materials": ", ".join(missing), "missing": json.dumps(missing)}
+        if short := _short_spools(data):
+            return refuse("queue_filament_missing_short", **said, slots=short[0], deficit=short[1])
+        return refuse("queue_filament_missing", **said)
     return None
 
 

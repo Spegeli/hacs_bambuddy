@@ -821,5 +821,5 @@ export const de: Texts = {
   queue_short_line_unknown: "{what}: {need} g nötig.",
   queue_short_ask: "Trotzdem freigeben?",
   queue_anyway: "Trotzdem freigeben",
-  queue_missing: "In keinem Fach geladen: {materials}. Trotzdem freigeben?",
+  queue_missing_line: "In keinem Fach geladen: {materials}.",
 };

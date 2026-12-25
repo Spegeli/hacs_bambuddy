@@ -826,7 +826,7 @@ export const en = {
   queue_short_line_unknown: "{what}: {need} g needed.",
   queue_short_ask: "Release anyway?",
   queue_anyway: "Release anyway",
-  queue_missing: "Loaded in no slot: {materials}. Release anyway?",
+  queue_missing_line: "Loaded in no slot: {materials}.",
 };
 
 export type Texts = Record<keyof typeof en, string>;

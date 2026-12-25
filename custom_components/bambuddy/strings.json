@@ -1196,6 +1196,9 @@
     "queue_filament_missing": {
       "message": "Loaded in no slot: {materials}."
     },
+    "queue_filament_missing_short": {
+      "message": "Loaded in no slot: {materials}. Not enough filament for this job: {slots}."
+    },
     "queue_refused": {
       "message": "BamBuddy refused: {error}"
     }

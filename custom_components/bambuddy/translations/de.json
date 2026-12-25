@@ -1196,6 +1196,9 @@
     "queue_filament_missing": {
       "message": "In keinem Fach geladen: {materials}."
     },
+    "queue_filament_missing_short": {
+      "message": "In keinem Fach geladen: {materials}. Zu wenig Filament für diesen Auftrag: {slots}."
+    },
     "queue_refused": {
       "message": "BamBuddy lehnt ab: {error}"
     }

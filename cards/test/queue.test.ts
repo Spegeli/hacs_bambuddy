@@ -360,6 +360,34 @@ describe("the queue dialog", () => {
     expect(root(c).querySelector(".q-ask")).toBeNull();
   });
 
+  it("names the short spools beside a filament loaded in no slot, as BamBuddy 1.4.1 answers both at once", async () => {
+    const mounted = await card({
+      callService: async (call) => {
+        if (call.service === "release_queue_job" && !call.data?.["ignore_filament"]) {
+          throw refusal("queue_filament_missing_short", {
+            missing: JSON.stringify(["PETG"]),
+            deficit: JSON.stringify([{ ams_id: 0, tray_id: 1, type: "PLA", required: 48, remaining: 20 }]),
+          });
+        }
+        return undefined;
+      },
+    });
+    await openDialog(mounted);
+    const c = mounted.card;
+    tap(c, "dialog .q-release");
+    await settle(c);
+    expect(findAll(c, ".q-ask-line").map(text).map(plain)).toEqual([
+      "Loaded in no slot: PETG.",
+      "Not enough filament for this job:",
+      "AMS A, slot 2 (PLA): 48 g needed, 20 g left.",
+      "Release anyway?",
+    ]);
+    tap(c, ".q-anyway");
+    await settle(c);
+    expect(mounted.hass.calls.at(-1)).toMatchObject({ service: "release_queue_job", data: { job_id: 1, ignore_filament: true } });
+    expect(root(c).querySelector(".q-ask")).toBeNull();
+  });
+
   it("names a filament loaded in no slot, and says other refusals in the dialog", async () => {
     let answer: unknown = refusal("queue_filament_missing", { missing: JSON.stringify(["PETG", "TPU"]) });
     const mounted = await card({
@@ -371,7 +399,7 @@ describe("the queue dialog", () => {
     const c = mounted.card;
     tap(c, "dialog .q-release");
     await settle(c);
-    expect(text(find(c, ".q-ask-line"))).toBe("Loaded in no slot: PETG, TPU. Release anyway?");
+    expect(findAll(c, ".q-ask-line").map(text)).toEqual(["Loaded in no slot: PETG, TPU.", "Release anyway?"]);
     answer = { message: "BamBuddy refused: Budget exceeded" };
     tap(c, ".q-ask .q-back");
     await c.updateComplete;

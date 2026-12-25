@@ -240,6 +240,30 @@ async def test_release_unmatched_filament(hass: HomeAssistant, bambuddy_api: Sim
     assert (caught.value.translation_placeholders or {})["materials"] == "PETG, TPU"
 
 
+async def test_release_unmatched_filament_names_the_short_spools_too(hass: HomeAssistant, bambuddy_api: SimpleNamespace) -> None:
+    """BamBuddy 1.4.1 asks a missing filament first and puts the short spools
+    in the same answer (#3966): Release anyway skips both checks."""
+    deficit = [{"ams_id": 0, "tray_id": 1, "filament_type": "PLA", "required_grams": 48.2, "remaining_grams": 20.0}]
+    _queue(bambuddy_api, _row(1, manual_start=True))
+    bambuddy_api.start_queue_item.side_effect = BamBuddyApiError(
+        409,
+        "unmatched_filament",
+        "POST /queue/1/start",
+        {"code": "unmatched_filament", "missing": ["PETG"], "deficit": deficit},
+    )
+    entry = await set_up(hass, X1C)
+
+    with pytest.raises(ServiceValidationError) as caught:
+        await _act(hass, entry, "release_queue_job", job_id=1)
+
+    said = caught.value.translation_placeholders or {}
+    assert caught.value.translation_key == "queue_filament_missing_short"
+    assert said["materials"] == "PETG"
+    assert json.loads(said["missing"]) == ["PETG"]
+    assert said["slots"] == "A2 PLA 48/20 g"
+    assert json.loads(said["deficit"]) == [{"ams_id": 0, "tray_id": 1, "type": "PLA", "required": 48.2, "remaining": 20.0}]
+
+
 async def test_cancel_job(hass: HomeAssistant, bambuddy_api: SimpleNamespace) -> None:
     _queue(bambuddy_api, _row(1))
     entry = await set_up(hass, X1C)

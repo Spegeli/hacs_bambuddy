@@ -278,8 +278,9 @@ export class DialogFlows {
       if (failure.translation_key === "queue_filament_short") {
         change = { asking: { job: id, what: "filament", deficit: deficitOf(said["deficit"]) } };
         open = true;
-      } else if (failure.translation_key === "queue_filament_missing") {
-        change = { asking: { job: id, what: "missing", missing: missingOf(said["missing"]) } };
+      } else if (failure.translation_key === "queue_filament_missing" || failure.translation_key === "queue_filament_missing_short") {
+        // From BamBuddy 1.4.1 the short spools of the job come along (#3966): Release anyway skips them too.
+        change = { asking: { job: id, what: "missing", missing: missingOf(said["missing"]), deficit: deficitOf(said["deficit"]) } };
         open = true;
       } else {
         change = { error: await errorText(hass, caught) };

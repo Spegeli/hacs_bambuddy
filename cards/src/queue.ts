@@ -427,10 +427,13 @@ function question(ctx: CardContext, job: QueueJob, dialog: QueueDialog, actions:
       </span>
     </div>`;
   }
-  const lines =
-    asking.what === "missing"
-      ? [t(hass, "queue_missing", { materials: (asking.missing ?? []).join(", ") })]
-      : [t(hass, "queue_short_title"), ...(asking.deficit ?? []).map((line) => deficitLine(ctx, line)), t(hass, "queue_short_ask")];
+  const short = [t(hass, "queue_short_title"), ...(asking.deficit ?? []).map((line) => deficitLine(ctx, line))];
+  const lines = [
+    ...(asking.what === "missing"
+      ? [t(hass, "queue_missing_line", { materials: (asking.missing ?? []).join(", ") }), ...(asking.deficit?.length ? short : [])]
+      : short),
+    t(hass, "queue_short_ask"),
+  ];
   return html`<div class="q-ask warn" role="group" aria-label=${job.name} aria-describedby="q-ask-${job.id}">
     <span id="q-ask-${job.id}" class="q-ask-text">${lines.map((line) => html`<span class="q-ask-line">${line}</span>`)}</span>
     <span class="q-ask-actions">
